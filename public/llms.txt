@@ -1,0 +1,9 @@
+# FolioSpark
+
+> FolioSpark is a free, browser-based portfolio builder. Users enter their details, choose a template and download a single responsive HTML page. All data stays in the user's browser.
+
+## Key facts
+
+- No account or server: content is stored in the browser's local storage.
+- Five templates: Minimal, Modern, Creative, Professional and Developer.
+- Exports: standalone HTML file, PDF via print, JSON backup.

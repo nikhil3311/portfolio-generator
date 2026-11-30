@@ -1,80 +1,396 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ChangeEvent } from 'react'
 import './App.css'
-import './enhancements.css'
+import { buildSite, isEmail, safeUrl, slug, visibleSections } from './site'
+import { ChipInput, Field, Icon, ListEditor, Logo, Modal, PreviewFrame, imageToDataUrl, useHistory } from './ui'
+import { DEFAULT_SETTINGS, EMPTY_PORTFOLIO, FONTS, SECTION_LABELS, TEMPLATES, uid } from './types'
+import type { Certification, Education, Experience, FontKey, Portfolio, Project, SectionKey, Settings, TemplateName, ThemePref } from './types'
 
-type Experience = { company: string; role: string; startDate: string; endDate: string; description: string }
-type Education = { institution: string; degree: string; startDate: string; endDate: string }
-type Project = { name: string; description: string; technologies: string[]; image?: string; imageName?: string; github?: string; live?: string }
-type Portfolio = { personal: { name: string; title: string; bio: string; location: string; email: string; profileImage: string; resume: string }; social: Record<string, string>; skills: string[]; experience: Experience[]; education: Education[]; projects: Project[]; certifications: { name: string; issuer: string; year: string }[]; achievements: string[] }
-type Theme = 'light' | 'dark'
+const DATA_KEY = 'foliospark:portfolio:v2'
+const SETTINGS_KEY = 'foliospark:settings:v2'
+const UI_THEME_KEY = 'foliospark:ui-theme'
 
-const EMPTY: Portfolio = { personal: { name: '', title: '', bio: '', location: '', email: '', profileImage: '', resume: '' }, social: { github: '', linkedin: '', twitter: '', website: '' }, skills: [], experience: [], education: [], projects: [], certifications: [], achievements: [] }
-const SAMPLE: Portfolio = { personal: { name: 'Maya Chen', title: 'Product-minded engineer', bio: 'I turn complex problems into clear, human digital experiences.', location: 'Brooklyn, NY', email: 'maya@hello.dev', profileImage: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=500&q=85', resume: 'https://example.com/resume.pdf' }, social: { github: 'https://github.com', linkedin: 'https://linkedin.com', twitter: 'https://twitter.com', website: 'https://maya.dev' }, skills: ['TypeScript', 'React', 'Node.js', 'Product design', 'Systems thinking', 'Storytelling'], experience: [{ company: 'Northstar Studio', role: 'Lead product engineer', startDate: '2022', endDate: 'Present', description: 'Led a small team shipping thoughtful tools for independent creators and growing teams.' }], education: [{ institution: 'Parsons School of Design', degree: 'BFA, Communication Design', startDate: '2015', endDate: '2019' }], projects: [{ name: 'Field Notes', description: 'A calm workspace for turning research into decisions.', technologies: ['React', 'Motion', 'Supabase'], image: 'https://images.unsplash.com/photo-1499750310107-5fef28a66643?auto=format&fit=crop&w=900&q=85', github: 'https://github.com', live: 'https://example.com' }], certifications: [{ name: 'AWS Certified Developer', issuer: 'Amazon Web Services', year: '2024' }], achievements: ['Won first place in a national hackathon', 'Open-source contributor'] }
-const TEMPLATES = ['Minimal', 'Modern', 'Creative', 'Professional', 'Developer']
-const STORAGE_KEY = 'foliospark-portfolio'
-const SETTINGS_KEY = 'foliospark-settings'
+const STEPS = [
+  { id: 'profile', label: 'Profile' }, { id: 'skills', label: 'Skills' }, { id: 'projects', label: 'Projects' },
+  { id: 'experience', label: 'Experience' }, { id: 'education', label: 'Education' }, { id: 'credentials', label: 'Credentials' },
+  { id: 'design', label: 'Design' }, { id: 'publish', label: 'Publish' },
+] as const
+type StepId = typeof STEPS[number]['id']
 
-function App() {
-  const [portfolio, setPortfolio] = useState<Portfolio>(() => readStorage(STORAGE_KEY, SAMPLE))
-  const [template, setTemplate] = useState(() => readStorage(SETTINGS_KEY, { template: 'Modern', primary: '#e05b43', accent: '#f2b84b', font: 'Manrope', theme: 'system' as Theme | 'system' }).template)
-  const [primary, setPrimary] = useState(() => readStorage(SETTINGS_KEY, { primary: '#e05b43' }).primary)
-  const [accent, setAccent] = useState(() => readStorage(SETTINGS_KEY, { accent: '#f2b84b' }).accent)
-  const [font, setFont] = useState(() => readStorage(SETTINGS_KEY, { font: 'Manrope' }).font)
-  const [themePreference, setThemePreference] = useState<Theme | 'system'>(() => readStorage(SETTINGS_KEY, { theme: 'system' as Theme | 'system' }).theme)
-  const [tab, setTab] = useState<'form' | 'preview'>('form')
-  const [aiPrompt, setAiPrompt] = useState('')
-  const [aiBusy] = useState(false)
-  const [section, setSection] = useState('personal')
-  const [toast, setToast] = useState('')
-  const theme: Theme = themePreference === 'system' ? (window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : themePreference
+const TEMPLATE_INFO: Record<TemplateName, string> = {
+  Minimal: 'Quiet, typographic, monochrome portrait.', Modern: 'Balanced cards and soft gradients.',
+  Creative: 'Bold uppercase type with playful motion.', Professional: 'Structured layout for recruiters.',
+  Developer: 'Monospace, terminal-inspired, dark by default.',
+}
+const PALETTES = [['#6d4aff', '#14c8e8'], ['#2563eb', '#22d3ee'], ['#e11d74', '#ffb347'], ['#059669', '#a3e635'], ['#0f172a', '#38bdf8'], ['#e05b43', '#f2b84b']]
 
-  useEffect(() => { localStorage.setItem(STORAGE_KEY, JSON.stringify(portfolio)) }, [portfolio])
-  useEffect(() => { localStorage.setItem(SETTINGS_KEY, JSON.stringify({ template, primary, accent, font, theme: themePreference })) }, [template, primary, accent, font, themePreference])
-  useEffect(() => { document.documentElement.dataset.theme = theme; document.title = 'FolioSpark | Portfolio builder' }, [theme])
-  useEffect(() => { if (toast) { const timer = window.setTimeout(() => setToast(''), 2600); return () => window.clearTimeout(timer) } }, [toast])
-
-  const updatePersonal = (key: keyof Portfolio['personal'], value: string) => setPortfolio((current) => ({ ...current, personal: { ...current.personal, [key]: value } }))
-  const updateList = (key: 'skills' | 'achievements', value: string) => setPortfolio((current) => ({ ...current, [key]: value.split(',').map((item) => item.trim()).filter(Boolean) }))
-  const useSample = () => { setPortfolio(SAMPLE); setToast('Sample portfolio loaded') }
-  const reset = () => { setPortfolio(EMPTY); setToast('Your portfolio was reset') }
-  const uploadImage = (event: ChangeEvent<HTMLInputElement>) => { const file = event.target.files?.[0]; if (!file) return; const reader = new FileReader(); reader.onload = () => updatePersonal('profileImage', String(reader.result)); reader.readAsDataURL(file); setToast('Profile image added') }
-  const runAi = () => undefined
-  const download = (content: string, name: string, type: string) => { const link = document.createElement('a'); link.href = URL.createObjectURL(new Blob([content], { type })); link.download = name; link.click(); URL.revokeObjectURL(link.href) }
-  const escape = (value = '') => value.replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character] || character)
-  const exportHtml = () => {
-    const p = portfolio.personal
-    const preview = document.querySelector('.portfolio-preview')
-    if (!preview) { setToast('Preview is not ready yet'); return }
-    const appStyles = serializeStylesheets()
-    const exportOverrides = `.standalone-export{margin:0;min-width:320px}.standalone-export .app-shell{overflow:visible;--primary:${primary};--accent:${accent};--font:${font === 'Editorial serif' ? 'Georgia, serif' : 'Manrope, sans-serif'}}.standalone-export .preview-panel{min-width:0;padding:0;background:transparent;overflow:visible}.standalone-export .portfolio-preview{width:100%;max-width:1200px;height:auto;min-height:100vh;margin:0 auto;padding:clamp(32px,7vw,96px);box-shadow:none}.standalone-export .portfolio-nav{font-size:clamp(10px,1.2vw,14px)}.standalone-export .portfolio-hero{padding:clamp(68px,10vw,140px) 0 clamp(60px,9vw,120px);gap:clamp(28px,6vw,80px)}.standalone-export .portfolio-hero h3{font-size:clamp(38px,7vw,84px);letter-spacing:-3px}.standalone-export .portfolio-hero p{font-size:clamp(14px,1.5vw,19px);max-width:560px}.standalone-export .portfolio-hero > img,.standalone-export .preview-placeholder{width:clamp(140px,18vw,260px);height:clamp(175px,23vw,320px)}.standalone-export .preview-eyebrow,.standalone-export .preview-section-label{font-size:clamp(10px,1.1vw,14px)}.standalone-export .preview-buttons a{font-size:clamp(13px,1.3vw,17px)}.standalone-export .portfolio-preview section{padding:clamp(34px,5vw,72px) 0}.standalone-export .skill-list span{font-size:clamp(12px,1.2vw,16px);padding:8px 13px}.standalone-export .preview-project strong{font-size:clamp(14px,1.5vw,20px)}.standalone-export .preview-project > span,.standalone-export .preview-experience,.standalone-export .preview-footer{font-size:clamp(12px,1.3vw,17px)}`
-    const content = `<!doctype html><html lang="en" data-theme="${theme}"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(p.name)} | ${escape(p.title)}</title><meta name="description" content="${escape(p.bio)}"><style>${appStyles}${exportOverrides}</style></head><body class="standalone-export"><main class="app-shell"><div class="preview-panel">${preview.outerHTML}</div></main></body></html>`
-    download(content, `${(p.name || 'portfolio').toLowerCase().replace(/\s+/g, '-')}.html`, 'text/html')
-    setToast('Standalone HTML downloaded')
-  }
-  const exportPdf = () => { setToast('Print dialog opened: choose “Save as PDF”'); window.setTimeout(() => window.print(), 150) }
-  const style = useMemo(() => ({ '--primary': primary, '--accent': accent, '--font': font === 'Editorial serif' ? 'Georgia, serif' : 'Manrope, sans-serif' }) as React.CSSProperties, [primary, accent, font])
-
-  return <main className="app-shell" style={style}>
-    <header className="topbar"><a className="brand" href="#top" aria-label="FolioSpark home"><span className="brand-mark">F</span><span>FolioSpark</span></a><nav><a href="#templates">Templates</a><a href="#customize">Customize</a><button className="icon-button" aria-label="Change color theme" onClick={() => setThemePreference(theme === 'light' ? 'dark' : 'light')}>{theme === 'light' ? '☾' : '☀'}</button><button className="primary-button small" onClick={() => document.getElementById('builder')?.scrollIntoView({ behavior: 'smooth' })}>Open builder <span>↗</span></button></nav></header>
-    <section className="hero-section" id="top"><div className="hero-copy"><p className="eyebrow"><span className="eyebrow-dot" /> FolioSpark / 01</p><h1>Create your portfolio<br /><em>without coding.</em></h1><p className="hero-lede">Tell us about yourself and turn your story into a beautiful, responsive portfolio in seconds.</p><button className="primary-button" onClick={() => document.getElementById('builder')?.scrollIntoView({ behavior: 'smooth' })}>Create my portfolio <span>↗</span></button><p className="hero-note">Your work is saved privately in this browser.</p></div><div className="hero-art"><div className="orbit orbit-one" /><div className="orbit orbit-two" /><div className="art-card art-card-main"><span className="mini-label">LIVE PREVIEW</span><div className="art-lines"><i /><i /><i /><i /></div><div className="art-avatar">FS</div><strong>Your story</strong><span>Beautifully presented</span></div><div className="art-card art-card-float"><span className="spark">✦</span><strong>Looks like you.</strong><span>Feels like a portfolio.</span></div><span className="art-star star-one">✳</span><span className="art-star star-two">✦</span></div></section>
-    <section className="builder-section" id="builder"><div className="section-heading"><div><p className="eyebrow">Build / customize / publish</p><h2>From your story<br /><em>to remarkable.</em></h2></div><p>Answer a few simple questions. FolioSpark takes care of the structure, polish, and presentation.</p></div><div className="workspace-tabs"><button className={tab === 'form' ? 'active' : ''} onClick={() => setTab('form')}>01 <span>Your details</span></button><button className={tab === 'preview' ? 'active' : ''} onClick={() => setTab('preview')}>02 <span>Live preview</span></button></div><div className="builder-grid"><section className={`form-panel ${tab === 'preview' ? 'mobile-hidden' : ''}`} aria-label="Portfolio details form"><div className="panel-top"><div><span className="panel-kicker">Your content</span><h3>Tell your story</h3></div><button className="text-button" onClick={useSample}>Use sample <span>↗</span></button></div><div className="form-layout"><aside className="form-nav">{[['personal', 'Profile'], ['work', 'Work'], ['education', 'Education'], ['projects', 'Projects'], ['links', 'Links']].map(([id, label], index) => <button key={id} className={section === id ? 'selected' : ''} onClick={() => setSection(id)}><span>0{index + 1}</span>{label}</button>)}</aside><div className="form-fields">{section === 'personal' && <><FormField label="Full name" value={portfolio.personal.name} onChange={(value) => updatePersonal('name', value)} placeholder="e.g. Maya Chen" /><FormField label="Professional title" value={portfolio.personal.title} onChange={(value) => updatePersonal('title', value)} placeholder="e.g. Product designer" /><FormField label="Short introduction" value={portfolio.personal.bio} onChange={(value) => updatePersonal('bio', value)} multiline placeholder="What do you do, and what do you care about?" /><div className="two-fields"><FormField label="Location" value={portfolio.personal.location} onChange={(value) => updatePersonal('location', value)} placeholder="Brooklyn, NY" /><FormField label="Email" value={portfolio.personal.email} onChange={(value) => updatePersonal('email', value)} placeholder="you@example.com" /></div><div className="image-upload"><div className="upload-preview">{portfolio.personal.profileImage ? <img src={portfolio.personal.profileImage} alt="Uploaded profile" /> : <span>+</span>}</div><div><strong>Profile image</strong><p>JPG or PNG, up to 5MB</p><label className="outline-button upload-button">Upload image<input type="file" accept="image/png,image/jpeg,image/webp" onChange={uploadImage} /></label></div></div><AiAssist value={aiPrompt} onChange={setAiPrompt} busy={aiBusy} onRun={runAi} /></>}{section === 'work' && <><FormField label="Skills" value={portfolio.skills.join(', ')} onChange={(value) => updateList('skills', value)} multiline placeholder="React, Writing, Leadership" /><ArrayEditor type="experience" items={portfolio.experience} onChange={(items) => setPortfolio({ ...portfolio, experience: items })} /></>}{section === 'education' && <ArrayEditor type="education" items={portfolio.education} onChange={(items) => setPortfolio({ ...portfolio, education: items })} />}{section === 'projects' && <ArrayEditor type="projects" items={portfolio.projects} onChange={(items) => setPortfolio({ ...portfolio, projects: items })} />}{section === 'links' && <><FormField label="Resume URL" value={portfolio.personal.resume} onChange={(value) => updatePersonal('resume', value)} placeholder="https://..." /><FormField label="Social links" value={Object.entries(portfolio.social).filter(([, value]) => value).map(([key, value]) => `${key}: ${value}`).join('\n')} onChange={(value) => setPortfolio({ ...portfolio, social: Object.fromEntries(value.split('\n').filter(Boolean).map((line) => { const [key, ...rest] = line.split(':'); return [key.trim(), rest.join(':').trim()] })) })} multiline placeholder="github: https://github.com/you" /><FormField label="Achievements" value={portfolio.achievements.join(', ')} onChange={(value) => updateList('achievements', value)} multiline placeholder="Awards, contributions, milestones" /></>}</div></div><div className="editor-actions"><button className="ghost-button" onClick={reset}>Reset</button><button className="dark-button" onClick={() => { setTab('preview'); setToast('Live preview updated') }}>Preview portfolio <span>↗</span></button></div></section><section className={`preview-panel ${tab === 'form' ? 'mobile-hidden' : ''}`} aria-label="Live portfolio preview"><div className="preview-toolbar"><span><i className="live-dot" /> Live preview · {template}</span><div><button onClick={() => setThemePreference(theme === 'light' ? 'dark' : 'light')} aria-label="Toggle preview mode">◐</button><button onClick={exportPdf} aria-label="Print or save PDF">⤓</button></div></div><PortfolioPreview data={portfolio} template={template} /></section></div></section>
-    <section className="customize-section" id="customize"><div className="customize-intro"><p className="eyebrow">Make it yours</p><h2>Your point of view,<br /><em>your visual language.</em></h2><p>Start with a template, then tune the details until it feels unmistakably you. Your choices are saved automatically.</p></div><div className="customize-controls"><label>Template <select value={template} onChange={(event) => setTemplate(event.target.value)}>{TEMPLATES.map((item) => <option key={item}>{item}</option>)}</select></label><label>Type style <select value={font} onChange={(event) => setFont(event.target.value)}><option>Manrope</option><option>Editorial serif</option></select></label><label>Theme <select value={themePreference} onChange={(event) => setThemePreference(event.target.value as Theme | 'system')}><option value="system">Use device preference</option><option value="light">Light</option><option value="dark">Dark</option></select></label><div className="color-row"><label>Primary <input type="color" value={primary} onChange={(event) => setPrimary(event.target.value)} /></label><label>Accent <input type="color" value={accent} onChange={(event) => setAccent(event.target.value)} /></label></div><div className="template-pills" id="templates">{TEMPLATES.map((item) => <button className={template === item ? 'selected' : ''} key={item} onClick={() => setTemplate(item)}>{item}<span>↗</span></button>)}</div></div></section>
-    <section className="export-section" id="features"><div><p className="eyebrow">Ready when you are</p><h2>Take it<br /><em>with you.</em></h2></div><div className="export-copy"><p>Export the exact portfolio you are looking at, keep your work close, or print a polished PDF for applications.</p><div className="export-actions"><button className="dark-button" onClick={exportHtml}>Download HTML <span>↓</span></button><button className="outline-button" onClick={exportPdf}>Save as PDF <span>↓</span></button><button className="outline-button" onClick={() => download(JSON.stringify(portfolio, null, 2), 'portfolio-data.json', 'application/json')}>Download data <span>↓</span></button></div><span className="publish-note">✦ Saved locally in your browser.</span></div></section>
-    <footer><a className="brand" href="#top"><span className="brand-mark">F</span><span>FolioSpark</span></a><span>Built for the work that matters.</span><span>© Nikhil Patil - All Rights Reserved.</span><span>Designed and Developed by Nikhil Patil. For Contact Visit : <a href="https://developwithnikhil.com" target="_blank" rel="noreferrer">developwithnikhil.com</a></span></footer>{toast && <div className="toast" role="status">✓ {toast}</div>}
-  </main>
+const SKILL_GROUPS: Record<string, string[]> = {
+  Tech: ['JavaScript', 'TypeScript', 'React', 'Node.js', 'Python', 'Java', 'SQL', 'Git', 'AWS', 'Docker', 'REST APIs', 'Machine Learning'],
+  Design: ['UI Design', 'UX Research', 'Figma', 'Prototyping', 'Branding', 'Typography', 'Illustration', 'Photoshop', 'Motion Design', 'Design Systems'],
+  Marketing: ['SEO', 'Content Strategy', 'Social Media', 'Email Marketing', 'Copywriting', 'Google Analytics', 'Paid Ads', 'Brand Strategy', 'Market Research'],
+  Business: ['Project Management', 'Product Management', 'Agile', 'Budgeting', 'Strategy', 'Negotiation', 'Excel', 'Operations', 'Sales', 'Stakeholder Management'],
+  Finance: ['Accounting', 'Financial Modeling', 'Auditing', 'Taxation', 'Risk Analysis', 'Forecasting', 'QuickBooks', 'Bookkeeping'],
+  Creative: ['Photography', 'Video Editing', 'Storytelling', 'Writing', 'Music Production', 'Animation', 'Public Speaking', 'Podcasting', 'Film Direction'],
+  Healthcare: ['Patient Care', 'Clinical Research', 'First Aid', 'Nursing', 'Medical Records', 'Public Health', 'Pharmacology', 'Diagnostics'],
+  Education: ['Curriculum Design', 'Lesson Planning', 'Mentoring', 'Classroom Management', 'Tutoring', 'E-learning', 'Assessment'],
+  Engineering: ['CAD', 'AutoCAD', 'SolidWorks', 'Circuit Design', 'Quality Control', 'Lean Manufacturing', 'Site Supervision', 'Robotics'],
+  Legal: ['Legal Research', 'Contract Drafting', 'Compliance', 'Negotiation', 'Case Management', 'Intellectual Property'],
+  'Soft skills': ['Communication', 'Leadership', 'Teamwork', 'Problem Solving', 'Time Management', 'Adaptability', 'Critical Thinking', 'Creativity', 'Customer Service'],
+  Languages: ['English', 'Spanish', 'French', 'German', 'Hindi', 'Mandarin', 'Arabic', 'Portuguese', 'Japanese'],
 }
 
-function readStorage<T>(key: string, fallback: T): T { try { const stored = localStorage.getItem(key); return stored ? { ...fallback, ...JSON.parse(stored) } : fallback } catch { return fallback } }
-function serializeStylesheets() { return Array.from(document.styleSheets).map((sheet) => { try { return Array.from(sheet.cssRules).map((rule) => rule.cssText).join('\n') } catch { return '' } }).join('\n') }
-function FormField({ label, value, onChange, placeholder, multiline = false }: { label: string; value: string; onChange: (value: string) => void; placeholder?: string; multiline?: boolean }) { return <label className="form-field"><span>{label}</span>{multiline ? <textarea value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} rows={3} /> : <input value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} />}</label> }
-function AiAssist(_props: { value: string; onChange: (value: string) => void; onRun: () => void; busy: boolean }) { return null }
-function ArrayEditor({ type, items, onChange }: { type: 'experience' | 'education' | 'projects'; items: any[]; onChange: (items: any[]) => void }) { const blank = type === 'experience' ? { company: '', role: '', startDate: '', endDate: '', description: '' } : type === 'education' ? { institution: '', degree: '', startDate: '', endDate: '' } : { name: '', description: '', technologies: [], image: '', imageName: '', github: '', live: '' }; const updateItem = (index: number, key: string, value: string) => onChange(items.map((entry, itemIndex) => itemIndex === index ? { ...entry, [key]: Array.isArray(blank[key as keyof typeof blank]) ? value.split(',').map((part) => part.trim()).filter(Boolean) : value } : entry)); const uploadProjectImage = (event: ChangeEvent<HTMLInputElement>, index: number) => { const file = event.target.files?.[0]; if (!file) return; const reader = new FileReader(); reader.onload = () => onChange(items.map((entry, itemIndex) => itemIndex === index ? { ...entry, image: String(reader.result), imageName: file.name } : entry)); reader.readAsDataURL(file); }; return <div className="array-editor"><div className="array-heading"><span>{type === 'projects' ? 'Selected work' : type}</span><button className="text-button" onClick={() => onChange([...items, blank])}>+ Add one</button></div>{items.length === 0 && <p className="empty-state">Nothing here yet. Add your first {type === 'projects' ? 'project' : type.slice(0, -1)}.</p>}{items.map((item, index) => <div className="array-item" key={index}>{type === 'projects' && <div className="project-upload"><div className="project-upload-preview">{item.image ? <img src={item.image} alt="Project preview" /> : 'IMG'}</div><label className="outline-button upload-button">Upload image<input type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => uploadProjectImage(event, index)} /></label><span>{item.imageName || 'No image selected'}</span></div>}{Object.keys(blank).filter((key) => key !== 'image').map((key) => <FormField key={key} label={key === 'imageName' ? 'Image name' : key} value={Array.isArray(item[key]) ? item[key].join(', ') : item[key] || ''} onChange={(value) => updateItem(index, key, value)} placeholder={key === 'description' ? 'A short description' : key} />)}<button className="remove-button" onClick={() => onChange(items.filter((_, itemIndex) => itemIndex !== index))}>Remove</button></div>)}</div> }
-function PortfolioPreview({ data, template }: { data: Portfolio; template: string }) { const p = data.personal; return <article className={`portfolio-preview template-${template.toLowerCase()}`}><div className="portfolio-nav"><strong>{p.name || 'Your name'}</strong></div><div className="portfolio-hero"><div><span className="preview-eyebrow">AVAILABLE FOR SELECT PROJECTS</span><h3>{p.name || 'Your name'}<br /><em>{p.title || 'Your title'}</em></h3><p>{p.bio || 'A short introduction about what you do and why it matters.'}</p><div className="preview-buttons"><a href={`mailto:${p.email}`}>Let’s talk <span>↗</span></a>{p.resume && <a href={p.resume} target="_blank" rel="noreferrer">Resume <span>↗</span></a>}</div></div>{p.profileImage ? <img src={p.profileImage} alt={`${p.name || 'Profile'} portrait`} /> : <div className="preview-placeholder">{(p.name || 'YN').split(' ').map((word) => word[0]).join('').slice(0, 2)}</div>}</div>{data.skills.length > 0 && <section><div className="preview-section-label">Expertise</div><div className="skill-list">{data.skills.map((skill) => <span key={skill}>{skill}</span>)}</div></section>}{data.projects.length > 0 && <section><div className="preview-section-label">Selected work</div><div className="preview-projects">{data.projects.map((project) => <div className="preview-project" key={project.name}><div className="project-image">{project.image ? <img src={project.image} alt="" /> : <span>✦</span>}</div><strong>{project.name || 'Untitled project'}</strong><span>{project.description}</span></div>)}</div></section>}{data.experience.length > 0 && <section><div className="preview-section-label">Experience</div>{data.experience.map((item) => <div className="preview-experience" key={`${item.company}-${item.role}`}><div><strong>{item.role}</strong><span>{item.company}</span></div><small>{item.startDate} — {item.endDate}</small></div>)}</section>}{data.education.length > 0 && <section><div className="preview-section-label">Education</div>{data.education.map((item) => <div className="preview-experience" key={`${item.institution}-${item.degree}`}><div><strong>{item.degree}</strong><span>{item.institution}</span></div><small>{item.startDate} — {item.endDate}</small></div>)}</section>}<div className="preview-footer"><span>{p.location || 'Your location'} {p.email && `· ${p.email}`}</span><span className="preview-social-links">{Object.entries(data.social).filter(([, value]) => value).map(([key, value]) => <a key={key} href={value} target="_blank" rel="noreferrer">{key}</a>)}</span></div></article> }
-function portfolioMarkup(data: Portfolio) { const p = data.personal; const section = (title: string, content: string) => content ? `<section><h2>${title}</h2>${content}</section>` : ''; return `<main><header>${p.profileImage ? `<img class="avatar" src="${escapeText(p.profileImage)}" alt="${escapeText(p.name)} portrait">` : ''}<p>${escapeText(p.location)}</p><h1>${escapeText(p.name)}<br><em>${escapeText(p.title)}</em></h1><p>${escapeText(p.bio)}</p><a href="mailto:${escapeText(p.email)}">${escapeText(p.email)}</a></header>${section('Skills', `<ul>${data.skills.map((skill) => `<li>${escapeText(skill)}</li>`).join('')}</ul>`)}${section('Selected work', data.projects.map((project) => `<article>${project.image ? `<img class="project-image" src="${escapeText(project.image)}" alt="${escapeText(project.name)}">` : ''}<h3>${escapeText(project.name)}</h3><p>${escapeText(project.description)}</p><p><strong>Technologies:</strong> ${escapeText(project.technologies.join(', '))}</p>${project.imageName ? `<p><strong>Image:</strong> ${escapeText(project.imageName)}</p>` : ''}<p>${project.github ? `<a href="${escapeText(project.github)}">GitHub</a>` : ''} ${project.live ? `<a href="${escapeText(project.live)}">Live project</a>` : ''}</p></article>`).join(''))}${section('Experience', data.experience.map((item) => `<article><h3>${escapeText(item.role)}</h3><p>${escapeText(item.company)} · ${escapeText(item.startDate)} - ${escapeText(item.endDate)}</p><p>${escapeText(item.description)}</p></article>`).join(''))}${section('Education', data.education.map((item) => `<article><h3>${escapeText(item.degree)}</h3><p>${escapeText(item.institution)} · ${escapeText(item.startDate)} - ${escapeText(item.endDate)}</p></article>`).join(''))}${section('Certifications', data.certifications.map((item) => `<p><strong>${escapeText(item.name)}</strong> · ${escapeText(item.issuer)} (${escapeText(item.year)})</p>`).join(''))}${section('Achievements', `<ul>${data.achievements.map((item) => `<li>${escapeText(item)}</li>`).join('')}</ul>`)}${section('Links', Object.entries(data.social).filter(([, value]) => value).map(([key, value]) => `<a href="${escapeText(value)}">${escapeText(key)}</a>`).join(' · '))}</main>` }
-function escapeText(value = '') { return value.replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character] || character) }
-void portfolioMarkup
-void exportStyles
-function exportStyles(primary: string, accent: string) { return `body{font:16px Manrope,system-ui;max-width:900px;margin:auto;padding:8vw;color:#27231f;background:#faf8f4}.avatar{width:110px;height:110px;object-fit:cover;border-radius:50%;display:block;margin-bottom:24px}h1{font-size:clamp(3rem,8vw,7rem);line-height:.95;margin:0 0 1rem}h2{margin-top:4rem;color:${primary}}em{font-family:Georgia,serif;font-weight:400;color:${primary}}p{line-height:1.7;max-width:600px;color:#6f695f}ul{display:flex;gap:12px;flex-wrap:wrap;padding:0;list-style:none}li{border:1px solid ${accent};padding:8px 12px;border-radius:99px}article{border-top:1px solid #dcd5c9;padding:20px 0}.project-image{max-width:100%;max-height:320px;object-fit:cover;border-radius:12px;display:block;margin-bottom:14px}a{color:${primary};margin-right:12px}` }
+const str = (v: unknown, max = 5000) => (typeof v === 'string' ? v.slice(0, max) : '')
+const arr = <T,>(v: unknown, f: (x: Record<string, unknown>) => T): T[] => (Array.isArray(v) ? v.filter((x) => x && typeof x === 'object').slice(0, 50).map((x) => f(x as Record<string, unknown>)) : [])
 
-export default App
+function normalizePortfolio(raw: unknown): Portfolio {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, any>
+  const p = r.personal ?? {}, s = r.social ?? {}
+  const strs = (v: unknown) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string').map((x) => x.slice(0, 120)).slice(0, 60) : [])
+  return {
+    personal: { name: str(p.name, 80), title: str(p.title, 100), bio: str(p.bio, 600), location: str(p.location, 80), email: str(p.email, 120), phone: str(p.phone, 30), profileImage: str(p.profileImage, 3_000_000), resume: str(p.resume, 300), availability: str(p.availability, 80) },
+    social: { github: str(s.github, 300), linkedin: str(s.linkedin, 300), twitter: str(s.twitter, 300), website: str(s.website, 300) },
+    skills: strs(r.skills), achievements: strs(r.achievements),
+    experience: arr(r.experience, (x): Experience => ({ id: uid(), company: str(x.company, 100), role: str(x.role, 100), startDate: str(x.startDate, 30), endDate: str(x.endDate, 30), description: str(x.description, 1000) })),
+    education: arr(r.education, (x): Education => ({ id: uid(), institution: str(x.institution, 120), degree: str(x.degree, 120), startDate: str(x.startDate, 30), endDate: str(x.endDate, 30) })),
+    projects: arr(r.projects, (x): Project => ({ id: uid(), name: str(x.name, 100), description: str(x.description, 600), technologies: strs(x.technologies), image: str(x.image, 3_000_000), github: str(x.github, 300), live: str(x.live, 300) })),
+    certifications: arr(r.certifications, (x): Certification => ({ id: uid(), name: str(x.name, 120), issuer: str(x.issuer, 100), year: str(x.year, 10) })),
+  }
+}
+function normalizeSettings(raw: unknown): Settings {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, any>
+  const color = (v: unknown, d: string) => (typeof v === 'string' && /^#[\da-f]{6}$/i.test(v) ? v : d)
+  return {
+    template: TEMPLATES.includes(r.template) ? r.template : DEFAULT_SETTINGS.template,
+    primary: color(r.primary, DEFAULT_SETTINGS.primary), accent: color(r.accent, DEFAULT_SETTINGS.accent),
+    font: typeof r.font === 'string' && r.font in FONTS ? (r.font as FontKey) : DEFAULT_SETTINGS.font,
+    theme: ['light', 'dark', 'system'].includes(r.theme) ? r.theme : DEFAULT_SETTINGS.theme,
+    hidden: Array.isArray(r.hidden) ? r.hidden.filter((k: string) => k in SECTION_LABELS) : [],
+  }
+}
+function load<T>(key: string, fn: (raw: unknown) => T): T {
+  try { return fn(JSON.parse(localStorage.getItem(key) || 'null')) } catch { return fn(null) }
+}
+
+function readiness(d: Portfolio) {
+  const p = d.personal
+  return [
+    { ok: !!p.name.trim(), text: 'Add your name' }, { ok: !!p.title.trim(), text: 'Add a professional title' },
+    { ok: p.bio.trim().length >= 40, text: 'Write an introduction (40+ characters)' }, { ok: isEmail(p.email), text: 'Add a valid contact email' },
+    { ok: !!p.profileImage, text: 'Upload a profile photo' }, { ok: d.skills.length >= 3, text: 'List at least 3 skills' },
+    { ok: d.projects.some((x) => x.name && x.description), text: 'Add a project with a description' },
+    { ok: d.experience.some((x) => x.role) || d.education.some((x) => x.degree), text: 'Add experience or education' },
+    { ok: Object.values(d.social).some((v) => safeUrl(v)), text: 'Link a social profile' },
+  ]
+}
+
+function download(content: string, name: string, type: string) {
+  const url = URL.createObjectURL(new Blob([content], { type }))
+  const a = document.createElement('a'); a.href = url; a.download = name; a.click()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+const urlError = (v: string) => (v.trim() && !safeUrl(v) ? 'Enter a valid link, e.g. https://example.com' : undefined)
+
+export default function App() {
+  const history = useHistory<Portfolio>(() => load(DATA_KEY, normalizePortfolio))
+  const data = history.value
+  const setData = history.set
+  const [settings, setSettings] = useState<Settings>(() => load(SETTINGS_KEY, normalizeSettings))
+  const [uiTheme, setUiTheme] = useState<'light' | 'dark'>(() => (localStorage.getItem(UI_THEME_KEY) as 'light' | 'dark') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'))
+  const [step, setStep] = useState<StepId>('profile')
+  const [pane, setPane] = useState<'edit' | 'preview'>('edit')
+  const [device, setDevice] = useState<'desktop' | 'tablet' | 'mobile'>(() => (window.innerWidth < 700 ? 'mobile' : 'desktop'))
+  const [skillGroup, setSkillGroup] = useState('Tech')
+  const [toast, setToast] = useState<{ text: string; error?: boolean } | null>(null)
+  const [saved, setSaved] = useState<'saved' | 'error'>('saved')
+  const [confirmReset, setConfirmReset] = useState(false)
+  const [srcDoc, setSrcDoc] = useState(() => buildSite(data, settings))
+  const importRef = useRef<HTMLInputElement>(null)
+  const [progress, setProgress] = useState(0)
+  const [scrolled, setScrolled] = useState(false)
+
+  const notify = (text: string, error = false) => setToast({ text, error })
+  const patchPersonal = (patch: Partial<Portfolio['personal']>) => setData((d) => ({ ...d, personal: { ...d.personal, ...patch } }))
+  const patchSocial = (patch: Partial<Portfolio['social']>) => setData((d) => ({ ...d, social: { ...d.social, ...patch } }))
+  const patch = (p: Partial<Portfolio>) => setData((d) => ({ ...d, ...p }))
+  const patchSettings = (p: Partial<Settings>) => setSettings((s) => ({ ...s, ...p }))
+
+  useEffect(() => { document.documentElement.dataset.ui = uiTheme; localStorage.setItem(UI_THEME_KEY, uiTheme) }, [uiTheme])
+  useEffect(() => {
+    const onScroll = () => { const h = document.documentElement; setProgress(h.scrollTop / Math.max(1, h.scrollHeight - h.clientHeight)); setScrolled(h.scrollTop > 8) }
+    onScroll(); window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
+  useEffect(() => {
+    const t = setTimeout(() => {
+      try { localStorage.setItem(DATA_KEY, JSON.stringify(data)); localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); setSaved('saved') } catch { setSaved('error') }
+    }, 400)
+    return () => clearTimeout(t)
+  }, [data, settings])
+  useEffect(() => { const t = setTimeout(() => setSrcDoc(buildSite(data, settings)), 250); return () => clearTimeout(t) }, [data, settings])
+  useEffect(() => { if (toast) { const t = setTimeout(() => setToast(null), 3200); return () => clearTimeout(t) } }, [toast])
+  useEffect(() => {
+    document.title = data.personal.name ? `${data.personal.name} | FolioSpark builder` : 'FolioSpark | Portfolio builder'
+  }, [data.personal.name])
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setConfirmReset(false)
+      if (!(e.ctrlKey || e.metaKey)) return
+      const k = e.key.toLowerCase()
+      const inField = (e.target as HTMLElement)?.matches?.('input,textarea')
+      if (k === 's') { e.preventDefault(); exportHtml() }
+      else if (k === 'z' && !inField) { e.preventDefault(); if (e.shiftKey) history.redo(); else history.undo() }
+      else if (k === 'y' && !inField) { e.preventDefault(); history.redo() }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  })
+
+  const checks = useMemo(() => readiness(data), [data])
+  const score = Math.round((checks.filter((c) => c.ok).length / checks.length) * 100)
+  const sections = visibleSections(data, settings)
+
+  const upload = (apply: (url: string) => void, max: number) => async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]; e.target.value = ''
+    if (!file) return
+    try { apply(await imageToDataUrl(file, max)); notify('Image added') } catch (err) { notify(err instanceof Error ? err.message : 'Could not read image', true) }
+  }
+
+  const exportHtml = () => {
+    if (!data.personal.name.trim()) { notify('Add your name before exporting', true); setStep('profile'); return }
+    download(buildSite(data, settings), `${slug(data.personal.name)}.html`, 'text/html'); notify('Portfolio downloaded: upload it to any static host')
+  }
+  const copyHtml = async () => { try { await navigator.clipboard.writeText(buildSite(data, settings)); notify('HTML copied to clipboard') } catch { notify('Clipboard unavailable in this browser', true) } }
+  const exportPdf = () => {
+    const f = document.createElement('iframe')
+    f.setAttribute('sandbox', 'allow-same-origin allow-modals'); f.style.cssText = 'position:fixed;width:0;height:0;border:0;left:-9999px'
+    f.srcdoc = buildSite(data, settings)
+    f.onload = () => { f.contentWindow?.focus(); f.contentWindow?.print(); setTimeout(() => f.remove(), 60000) }
+    document.body.appendChild(f); notify('Choose “Save as PDF” in the print dialog')
+  }
+  const exportJson = () => { download(JSON.stringify({ data, settings }, null, 2), `${slug(data.personal.name)}-backup.json`, 'application/json'); notify('Backup saved') }
+  const importJson = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]; e.target.value = ''
+    if (!file) return
+    try {
+      if (file.size > 12 * 1024 * 1024) throw new Error('too large')
+      const parsed = JSON.parse(await file.text())
+      setData(() => normalizePortfolio(parsed.data ?? parsed), true)
+      if (parsed.settings) setSettings(normalizeSettings(parsed.settings))
+      notify('Backup restored')
+    } catch { notify('That file is not a valid FolioSpark backup', true) }
+  }
+  const reset = () => { setData(() => EMPTY_PORTFOLIO, true); setSettings(DEFAULT_SETTINGS); setConfirmReset(false); setStep('profile'); notify('Started a fresh portfolio. Undo is available.') }
+  const openPreviewTab = () => { const w = window.open(URL.createObjectURL(new Blob([buildSite(data, settings)], { type: 'text/html' })), '_blank', 'noopener'); if (!w) notify('Allow pop-ups to open the full preview', true) }
+
+  const p = data.personal
+  const stepIndex = STEPS.findIndex((s) => s.id === step)
+
+  return <div className="app">
+    <div className="progress" style={{ transform: `scaleX(${progress})` }} />
+    <header className={`topbar ${scrolled ? 'scrolled' : ''}`}>
+      <a className="brand" href="#top"><Logo size={34} />FolioSpark</a>
+      <nav aria-label="Primary">
+        <a className="nav-link" href="#features">Features</a><a className="nav-link" href="#how">How it works</a><a className="nav-link" href="#builder">Builder</a>
+        <button className="icon" aria-label="Undo" title="Undo (Ctrl+Z)" disabled={!history.canUndo} onClick={history.undo}>↶</button>
+        <button className="icon" aria-label="Redo" title="Redo (Ctrl+Shift+Z)" disabled={!history.canRedo} onClick={history.redo}>↷</button>
+        <button className="icon" aria-label="Toggle app theme" onClick={() => setUiTheme(uiTheme === 'dark' ? 'light' : 'dark')}>{uiTheme === 'dark' ? '☀' : '☾'}</button>
+        <a className="btn small primary" href="#builder">Start building</a>
+      </nav>
+    </header>
+
+    <main>
+    <section className="hero" id="top">
+      <div className="hero-copy">
+        <p className="eyebrow">A free portfolio builder</p>
+        <h1>Your work deserves a <span className="mark">better home<svg viewBox="0 0 300 14" preserveAspectRatio="none" aria-hidden><path d="M3 9c40-7 80-8 120-4s90 5 174-2" /></svg></span> than a PDF.</h1>
+        <p className="lede">Type in who you are and what you have built, choose a look, and get one clean web page you can put online today. No account, no monthly fee, and nothing leaves your computer.</p>
+        <div className="hero-cta"><a className="btn primary" href="#builder">Start building</a><a className="btn ghost" href="#templates">Browse the templates</a></div>
+      </div>
+      <div className="hero-visual" aria-hidden>
+        <div className="mock"><div className="mock-bar"><i /><i /><i /><span /></div><div className="mock-body"><div className="mock-top"><div className="mock-avatar" /><div><div className="mock-line w60" /><div className="mock-line w40" /></div></div><div className="mock-line w80" /><div className="mock-chips"><i /><i /><i /><i /></div><div className="mock-cards"><i /><i /><i /></div></div></div>
+        <p className="note">Autosaves as you type.<br />Close the tab, come back later.</p>
+      </div>
+    </section>
+
+    <section className="how" id="how">
+      <div className="section-head"><p className="eyebrow">How it works</p><h2>Three steps, about the time it takes to drink a coffee</h2></div>
+      <ol className="how-grid">
+        {[['Tell us about you', 'Your name, a short intro, skills, projects and where you have worked. Skip anything that does not apply.'], ['Pick a look', 'Five templates, your own colors and fonts, and a switch for every section.'], ['Put it online', 'Download a single file and drop it on GitHub Pages, Netlify or any hosting you already have.']].map(([t, d], i) =>
+          <li key={t}><span>{i + 1}</span><h3>{t}</h3><p>{d}</p></li>)}
+      </ol>
+    </section>
+
+    <section className="features" id="features">
+      <div className="section-head"><p className="eyebrow">What you get</p><h2>The boring parts, already handled</h2></div>
+      <div className="feature-grid">
+        {[['layout', 'Looks right on a phone', 'Recruiters open links on their phones. Every template is tested down to narrow screens, and you can check it live while you edit.'],
+          ['search', 'Found by search engines', 'Title, description, share cards and structured data are written for you from your profile.'],
+          ['lock', 'Your data stays with you', 'Photos and text are stored in your own browser. There is no server and nothing to log in to.'],
+          ['file', 'One file, anywhere', 'Download a plain HTML page, print a PDF, or save a JSON backup to continue on another computer.'],
+          ['check', 'Tells you what is missing', 'A short checklist points out the gaps, such as no email or no project, before you publish.'],
+          ['moon', 'Light and dark', 'Your visitors can switch themes, or the page can follow their device setting.']].map(([i, t, d]) =>
+          <article key={t}><span><Icon name={i} /></span><h3>{t}</h3><p>{d}</p></article>)}
+      </div>
+    </section>
+
+    <section className="gallery" id="templates">
+      <div className="section-head"><p className="eyebrow">Templates</p><h2>Five starting points. Pick the one that sounds like you.</h2></div>
+      <div className="gallery-grid">
+        {TEMPLATES.map((t) => <button key={t} className={`thumb thumb-${t.toLowerCase()} ${settings.template === t ? 'on' : ''}`} onClick={() => { patchSettings({ template: t }); document.getElementById('builder')?.scrollIntoView({ behavior: 'smooth' }); setStep('design'); notify(`${t} template selected`) }}>
+          <span className="thumb-art" aria-hidden><i /><i /><i /><i /></span><b>{t}</b><small>{TEMPLATE_INFO[t]}</small>
+        </button>)}
+      </div>
+    </section>
+
+    <section className="builder" id="builder">
+      <div className="builder-head">
+        <div className="section-head"><p className="eyebrow">Builder</p><h2>Build your portfolio</h2></div>
+        <div className="save-state" role="status">{saved === 'saved' ? '● Saved on this device' : '⚠ Storage full: export a backup'}</div>
+      </div>
+      <div className="pane-tabs" role="tablist"><button role="tab" aria-selected={pane === 'edit'} className={pane === 'edit' ? 'on' : ''} onClick={() => setPane('edit')}>Edit</button><button role="tab" aria-selected={pane === 'preview'} className={pane === 'preview' ? 'on' : ''} onClick={() => setPane('preview')}>Preview</button></div>
+
+      <div className="builder-grid">
+        <div className={`editor ${pane === 'preview' ? 'hide-m' : ''}`}>
+          <div className="steps" role="tablist" aria-label="Sections">
+            {STEPS.map((s, i) => <button key={s.id} role="tab" aria-selected={step === s.id} className={step === s.id ? 'on' : ''} onClick={() => setStep(s.id)}><span>{i + 1}</span>{s.label}</button>)}
+          </div>
+          <div className="meter" aria-label={`Portfolio ${score}% complete`}><div style={{ width: `${score}%` }} /><span>{score}% complete</span></div>
+
+          <div className="panel" key={step}>
+            {step === 'profile' && <>
+              <div className="photo-row">
+                <div className="photo">{p.profileImage ? <img src={p.profileImage} alt="Profile" /> : <span>{(p.name || '?')[0]}</span>}</div>
+                <div className="photo-actions">
+                  <label className="btn ghost small">Upload photo<input hidden type="file" accept="image/png,image/jpeg,image/webp" onChange={upload((url) => patchPersonal({ profileImage: url }), 700)} /></label>
+                  {p.profileImage && <button className="btn ghost small" onClick={() => patchPersonal({ profileImage: '' })}>Remove</button>}
+                  <small className="hint">Resized automatically. Square or portrait works best.</small>
+                </div>
+              </div>
+              <Field label="Full name" required value={p.name} max={80} onChange={(v) => patchPersonal({ name: v })} placeholder="Your full name" />
+              <Field label="Professional title" value={p.title} max={100} onChange={(v) => patchPersonal({ title: v })} placeholder="e.g. Frontend Developer" />
+              <Field label="Introduction" multiline max={600} value={p.bio} onChange={(v) => patchPersonal({ bio: v })} placeholder="Who you are, what you do and what you’re looking for." hint="2–3 sentences read best." />
+              <div className="two"><Field label="Location" value={p.location} onChange={(v) => patchPersonal({ location: v })} placeholder="City, Country" /><Field label="Availability badge" value={p.availability} onChange={(v) => patchPersonal({ availability: v })} placeholder="Open to new roles" /></div>
+              <div className="two"><Field label="Email" type="email" value={p.email} onChange={(v) => patchPersonal({ email: v })} error={p.email && !isEmail(p.email) ? 'Enter a valid email address' : undefined} hint="Enables the contact form." /><Field label="Phone" type="tel" value={p.phone} onChange={(v) => patchPersonal({ phone: v })} /></div>
+              <Field label="Résumé link" value={p.resume} onChange={(v) => patchPersonal({ resume: v })} error={urlError(p.resume)} hint="Link to a PDF in Drive, Dropbox or your own site." />
+              <h3>Social links</h3>
+              <div className="two">{(['github', 'linkedin', 'twitter', 'website'] as const).map((k) => <Field key={k} label={k === 'twitter' ? 'X / Twitter' : k[0].toUpperCase() + k.slice(1)} value={data.social[k]} onChange={(v) => patchSocial({ [k]: v })} error={urlError(data.social[k])} placeholder="https://" />)}</div>
+            </>}
+
+            {step === 'skills' && <>
+              <p className="help">Press Enter or comma to add. Paste a comma-separated list to add many at once.</p>
+              <ChipInput items={data.skills} onChange={(v) => patch({ skills: v })} placeholder="Type a skill and press Enter" />
+              <div className="groups" role="tablist" aria-label="Skill categories">{Object.keys(SKILL_GROUPS).map((g) => <button key={g} role="tab" aria-selected={skillGroup === g} className={skillGroup === g ? 'on' : ''} onClick={() => setSkillGroup(g)}>{g}</button>)}</div>
+              <div className="quick">{SKILL_GROUPS[skillGroup].filter((s) => !data.skills.some((k) => k.toLowerCase() === s.toLowerCase())).map((s) => <button key={s} className="tag" onClick={() => patch({ skills: [...data.skills, s] })}>+ {s}</button>)}</div>
+            </>}
+
+            {step === 'projects' && <ListEditor<Project> items={data.projects} onChange={(v) => patch({ projects: v })} noun="project" title={(i) => i.name}
+              blank={() => ({ id: uid(), name: '', description: '', technologies: [], image: '', github: '', live: '' })}
+              render={(i, u) => <>
+                <Field label="Project name" value={i.name} max={100} onChange={(v) => u({ name: v })} />
+                <Field label="Description" multiline max={600} value={i.description} onChange={(v) => u({ description: v })} hint="What problem did it solve and what was your role?" />
+                <div className="field"><span className="field-label">Technologies</span><ChipInput items={i.technologies} onChange={(v) => u({ technologies: v })} placeholder="Tool, language or method" suggestions={data.skills} /></div>
+                <div className="two"><Field label="Live URL" value={i.live} onChange={(v) => u({ live: v })} error={urlError(i.live)} placeholder="https://" /><Field label="Source URL" value={i.github} onChange={(v) => u({ github: v })} error={urlError(i.github)} placeholder="https://" /></div>
+                <div className="photo-row"><div className="photo wide">{i.image ? <img src={i.image} alt="" /> : <span>🖼</span>}</div>
+                  <div className="photo-actions"><label className="btn ghost small">Upload screenshot<input hidden type="file" accept="image/png,image/jpeg,image/webp" onChange={upload((url) => u({ image: url }), 1000)} /></label>{i.image && <button className="btn ghost small" onClick={() => u({ image: '' })}>Remove</button>}</div></div>
+              </>} />}
+
+            {step === 'experience' && <ListEditor<Experience> items={data.experience} onChange={(v) => patch({ experience: v })} noun="role" title={(i) => [i.role, i.company].filter(Boolean).join(' · ')}
+              blank={() => ({ id: uid(), company: '', role: '', startDate: '', endDate: '', description: '' })}
+              render={(i, u) => <>
+                <div className="two"><Field label="Role" value={i.role} onChange={(v) => u({ role: v })} /><Field label="Company" value={i.company} onChange={(v) => u({ company: v })} /></div>
+                <div className="two"><Field label="Start" value={i.startDate} onChange={(v) => u({ startDate: v })} placeholder="Jan 2022" /><Field label="End" value={i.endDate} onChange={(v) => u({ endDate: v })} placeholder="Present" /></div>
+                <Field label="What you did" multiline max={1000} value={i.description} onChange={(v) => u({ description: v })} hint="Lead with outcomes and numbers." />
+              </>} />}
+
+            {step === 'education' && <ListEditor<Education> items={data.education} onChange={(v) => patch({ education: v })} noun="education entry" title={(i) => [i.degree, i.institution].filter(Boolean).join(' · ')}
+              blank={() => ({ id: uid(), institution: '', degree: '', startDate: '', endDate: '' })}
+              render={(i, u) => <>
+                <Field label="Degree / program" value={i.degree} onChange={(v) => u({ degree: v })} /><Field label="Institution" value={i.institution} onChange={(v) => u({ institution: v })} />
+                <div className="two"><Field label="Start" value={i.startDate} onChange={(v) => u({ startDate: v })} /><Field label="End" value={i.endDate} onChange={(v) => u({ endDate: v })} /></div>
+              </>} />}
+
+            {step === 'credentials' && <>
+              <h3>Certifications</h3>
+              <ListEditor<Certification> items={data.certifications} onChange={(v) => patch({ certifications: v })} noun="certification" title={(i) => i.name}
+                blank={() => ({ id: uid(), name: '', issuer: '', year: '' })}
+                render={(i, u) => <><Field label="Name" value={i.name} onChange={(v) => u({ name: v })} /><div className="two"><Field label="Issuer" value={i.issuer} onChange={(v) => u({ issuer: v })} /><Field label="Year" value={i.year} max={10} onChange={(v) => u({ year: v })} /></div></>} />
+              <h3>Achievements</h3>
+              <ChipInput items={data.achievements} onChange={(v) => patch({ achievements: v })} placeholder="e.g. Speaker at a conference" suggestions={['Employee of the Year', 'Dean’s List', 'Published author', 'Scholarship recipient', 'Hackathon winner', 'Open-source contributor', 'Conference speaker', 'Team award']} />
+            </>}
+
+            {step === 'design' && <>
+              <h3>Template</h3>
+              <div className="templates">{TEMPLATES.map((t) => <button key={t} className={settings.template === t ? 'on' : ''} onClick={() => patchSettings({ template: t })}><b>{t}</b><small>{TEMPLATE_INFO[t]}</small></button>)}</div>
+              <h3>Colors</h3>
+              <div className="palettes">{PALETTES.map(([a, b]) => <button key={a} aria-label={`Palette ${a}`} className={settings.primary === a && settings.accent === b ? 'on' : ''} style={{ background: `linear-gradient(135deg,${a} 50%,${b} 50%)` }} onClick={() => patchSettings({ primary: a, accent: b })} />)}</div>
+              <div className="two"><label className="field"><span className="field-label">Primary</span><input type="color" value={settings.primary} onChange={(e) => patchSettings({ primary: e.target.value })} /></label><label className="field"><span className="field-label">Accent</span><input type="color" value={settings.accent} onChange={(e) => patchSettings({ accent: e.target.value })} /></label></div>
+              <div className="two">
+                <label className="field"><span className="field-label">Typography</span><select value={settings.font} onChange={(e) => patchSettings({ font: e.target.value as FontKey })}>{Object.entries(FONTS).map(([k, f]) => <option key={k} value={k}>{f.label}</option>)}</select></label>
+                <label className="field"><span className="field-label">Portfolio theme</span><select value={settings.theme} onChange={(e) => patchSettings({ theme: e.target.value as ThemePref })}><option value="system">Match visitor’s device</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+              </div>
+              <h3>Visible sections</h3>
+              <div className="toggles">{(Object.keys(SECTION_LABELS) as SectionKey[]).map((k) => <label key={k}><input type="checkbox" checked={!settings.hidden.includes(k)} onChange={(e) => patchSettings({ hidden: e.target.checked ? settings.hidden.filter((h) => h !== k) : [...settings.hidden, k] })} />{SECTION_LABELS[k]}</label>)}</div>
+              <small className="hint">Sections with no content are hidden automatically. Currently shown: {sections.map((s) => SECTION_LABELS[s]).join(', ') || 'none'}.</small>
+            </>}
+
+            {step === 'publish' && <>
+              <h3>Readiness · {score}%</h3>
+              <ul className="checks">{checks.map((c) => <li key={c.text} className={c.ok ? 'ok' : ''}>{c.ok ? '✓' : '○'} {c.text}</li>)}</ul>
+              <h3>Export</h3>
+              <div className="actions">
+                <button className="btn primary" onClick={exportHtml}>Download website (.html)</button>
+                <button className="btn ghost" onClick={exportPdf}>Save as PDF</button>
+                <button className="btn ghost" onClick={copyHtml}>Copy HTML</button>
+                <button className="btn ghost" onClick={openPreviewTab}>Open full preview</button>
+              </div>
+              <p className="help"><b>How to publish:</b> upload the downloaded file as <code>index.html</code> to GitHub Pages, Netlify Drop, Vercel or any web host.</p>
+              <h3>Backup</h3>
+              <div className="actions"><button className="btn ghost" onClick={exportJson}>Export backup</button><button className="btn ghost" onClick={() => importRef.current?.click()}>Import backup</button><button className="btn ghost danger" onClick={() => setConfirmReset(true)}>Start over</button></div>
+              <input ref={importRef} hidden type="file" accept="application/json,.json" onChange={importJson} />
+            </>}
+          </div>
+
+          <div className="step-nav">
+            <button className="btn ghost small" disabled={stepIndex === 0} onClick={() => setStep(STEPS[stepIndex - 1].id)}>← Back</button>
+            <button className="btn primary small" disabled={stepIndex === STEPS.length - 1} onClick={() => setStep(STEPS[stepIndex + 1].id)}>Next →</button>
+          </div>
+        </div>
+
+        <div className={`preview ${pane === 'edit' ? 'hide-m' : ''}`}>
+          <div className="preview-bar">
+            <div className="devices" role="group" aria-label="Preview size">{([['desktop', 'Desktop'], ['tablet', 'Tablet'], ['mobile', 'Phone']] as const).map(([d, label]) => <button key={d} className={device === d ? 'on' : ''} onClick={() => setDevice(d)}>{label}</button>)}</div>
+            <button className="btn ghost small" onClick={openPreviewTab}>Open in new tab ↗</button>
+          </div>
+          <PreviewFrame srcDoc={srcDoc} device={device} url={`${slug(p.name || 'your-name')}.com`} />
+          {sections.length === 0 && <p className="preview-hint">Add details on the left and watch your site appear here instantly.</p>}
+        </div>
+      </div>
+    </section>
+
+    <section className="faq" id="faq">
+      <div className="section-head"><p className="eyebrow">Questions</p><h2>Things people usually ask</h2></div>
+      <div className="faq-list">
+        {[['Is it really free?', 'Yes. The builder runs entirely in your browser, so there is no server cost to pass on to you.'],
+          ['Where is my information stored?', 'In your browser’s local storage, on this device only. Clear your browser data and it is gone, so export a backup if it matters.'],
+          ['How do I get it online?', 'Download the HTML file, rename it to index.html and upload it to GitHub Pages, Netlify, Vercel or your own hosting.'],
+          ['Can I edit the page afterwards?', 'Come back to this page, change anything and download again. You can also open the HTML file in any code editor.'],
+          ['Will the contact form send email?', 'It opens your visitor’s email app with the message filled in, so there is no server to maintain and no spam inbox to manage.']].map(([q, a]) =>
+          <details key={q}><summary>{q}</summary><p>{a}</p></details>)}
+      </div>
+    </section>
+    </main>
+
+    <footer className="site-footer">
+      <a className="brand" href="#top"><Logo size={30} />FolioSpark</a>
+      <span>© {new Date().getFullYear()} Nikhil Patil - All Rights Reserved.</span>
+      <span>Designed and Developed by Nikhil Patil. Contact: <a href="https://developwithnikhil.com" target="_blank" rel="noreferrer">developwithnikhil.com</a></span>
+    </footer>
+
+    {confirmReset && <Modal title="Start a new portfolio?" onClose={() => setConfirmReset(false)}>
+      <p>This clears all your content and design settings. You can undo right after, or restore from a backup.</p>
+      <div className="actions"><button className="btn ghost" onClick={() => setConfirmReset(false)}>Cancel</button><button className="btn primary" onClick={reset}>Yes, start over</button></div>
+    </Modal>}
+    {toast && <div className={`toast ${toast.error ? 'err' : ''}`} role="status">{toast.error ? '⚠' : '✓'} {toast.text}</div>}
+  </div>
+}
