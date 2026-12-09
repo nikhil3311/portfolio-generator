@@ -1,0 +1,13 @@
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteCond %{HTTP_ACCEPT} (^|,)\s*text/markdown([;,]|$) [NC]
+  RewriteCond %{HTTP_ACCEPT} !text/markdown\s*;\s*q=0(?:\.0*)?(?:\s*[,;]|\s*$) [NC]
+  RewriteRule ^$ /home.md [L]
+</IfModule>
+<IfModule mod_headers.c>
+  Header merge Vary Accept
+  Header set Link "<https://foliospark.developwithnikhil.com/llms.txt>; rel=\"alternate\"; type=\"text/plain\", <https://foliospark.developwithnikhil.com/home.md>; rel=\"alternate\"; type=\"text/markdown\""
+</IfModule>
+<IfModule mod_mime.c>
+  AddType text/markdown .md
+</IfModule>

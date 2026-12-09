@@ -1,10 +1,10 @@
-# ✨ FolioSpark — Portfolio Generator
+# ✨ FolioSpark — Portfolio and Resume Builder
 
-> **Create a professional portfolio without writing a single line of code.**
+> **Create a professional portfolio website and resume or CV without writing code.**
 
-FolioSpark is a modern, responsive portfolio builder built with **React, TypeScript, and Vite**. It lets you enter your personal information, skills, experience, education, projects, and social links, then instantly turn them into a polished portfolio with a live preview.
+FolioSpark is a browser-based portfolio and resume builder built with **React, TypeScript, and Vite**. Enter your personal information, skills, experience, education, projects, and social links once to create a portfolio website and a matching resume or CV.
 
-Customize the design, switch between templates, upload images, and export your finished portfolio for use anywhere.
+Customize the design, switch between templates, upload images, preview your portfolio, and export a standalone website or print your resume as a PDF.
 
 ---
 
@@ -40,7 +40,7 @@ Customize the design, switch between templates, upload images, and export your f
 
 ## ✨ Features
 
-* 📝 **Easy Portfolio Builder**
+* 📝 **Portfolio and Resume Builder**
 
   * Add your profile, professional title, bio, location, and email
   * Add skills, experience, education, and projects
@@ -59,6 +59,9 @@ Customize the design, switch between templates, upload images, and export your f
   * Creative
   * Professional
   * Developer
+  * Editorial
+  * Centered
+  * Classic
 
 * 🖌️ **Customization**
 
@@ -83,12 +86,21 @@ Customize the design, switch between templates, upload images, and export your f
 
   * Download your portfolio as a standalone HTML file
   * Save your portfolio as a PDF using the browser print dialog
+  * Print a separate resume / CV as a PDF using the selected template, font, colors, and theme
   * Download your portfolio data as JSON
 
 * 📱 **Responsive Design**
 
   * Designed for desktop and mobile experiences
   * Responsive portfolio preview and builder interface
+
+## Agent discovery and hosting
+
+The homepage includes readable HTML, canonical metadata and structured data, and publishes a sitemap, `robots.txt`, `llms.txt` and a Markdown overview. The builder requires JavaScript. Supported browsers can expose a WebMCP tool for selecting a template; WebMCP is experimental and may require a browser flag or origin trial.
+
+The included `public/.htaccess` configures Markdown content negotiation and `Link` headers for Apache-compatible hosts with rewrite, headers and MIME modules enabled. Deploy the hidden file along with the built files and verify the response headers on the actual host. Other hosting platforms require equivalent server configuration. No MCP server card is published because this static application does not provide an MCP server.
+
+For resume PDFs, select **Resume / CV PDF** and choose **Save as PDF** in the browser print dialog. Disable browser print headers and footers for a clean resume. Enable background graphics when printing a dark theme so its colors appear correctly.
 
 ---
 

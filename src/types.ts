@@ -14,7 +14,7 @@ export type Portfolio = {
   achievements: string[]
 }
 
-export type TemplateName = 'Minimal' | 'Modern' | 'Creative' | 'Professional' | 'Developer'
+export type TemplateName = 'Minimal' | 'Modern' | 'Creative' | 'Professional' | 'Developer' | 'Editorial' | 'Centered' | 'Classic'
 export type ThemePref = 'light' | 'dark' | 'system'
 export type FontKey = 'sans' | 'serif' | 'mono' | 'humanist'
 export type SectionKey = 'skills' | 'projects' | 'experience' | 'education' | 'certifications' | 'achievements' | 'contact'
@@ -28,7 +28,7 @@ export type Settings = {
   hidden: SectionKey[]
 }
 
-export const TEMPLATES: TemplateName[] = ['Minimal', 'Modern', 'Creative', 'Professional', 'Developer']
+export const TEMPLATES: TemplateName[] = ['Minimal', 'Modern', 'Creative', 'Professional', 'Developer', 'Editorial', 'Centered', 'Classic']
 export const FONTS: Record<FontKey, { label: string; stack: string; google: string }> = {
   sans: { label: 'Modern sans (Plus Jakarta Sans)', stack: "'Plus Jakarta Sans',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif", google: 'Plus+Jakarta+Sans:wght@400..800' },
   serif: { label: 'Editorial serif (Fraunces)', stack: "'Fraunces',Georgia,'Times New Roman',serif", google: 'Fraunces:opsz,wght@9..144,400..800' },

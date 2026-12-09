@@ -40,6 +40,27 @@ export function visibleSections(data: Portfolio, settings: Settings): SectionKey
   return (Object.keys(has) as SectionKey[]).filter((k) => has[k] && !settings.hidden.includes(k))
 }
 
+export function buildResume(data: Portfolio, settings: Settings): string {
+  const p = data.personal
+  const visible = visibleSections(data, settings)
+  const section = (key: SectionKey, heading: string, content: string) => visible.includes(key) ? `<section><h2>${heading}</h2>${content}</section>` : ''
+  const dates = (start: string, end: string) => esc([start, end].filter(Boolean).join(' - '))
+  const experience = data.experience.filter((item) => item.role || item.company).map((item) => `<article><h3>${esc(item.role)}</h3><div class="detail">${esc(item.company)} <span>${dates(item.startDate, item.endDate)}</span></div>${item.description ? `<p>${esc(item.description)}</p>` : ''}</article>`).join('')
+  const education = data.education.filter((item) => item.degree || item.institution).map((item) => `<article><h3>${esc(item.degree)}</h3><div class="detail">${esc(item.institution)} <span>${dates(item.startDate, item.endDate)}</span></div></article>`).join('')
+  const projects = data.projects.filter((item) => item.name || item.description).map((item) => {
+    const image = safeImage(item.image)
+    return `<article class="project">${image ? `<img class="project-image" src="${esc(image)}" alt="${esc(item.name)} project image">` : ''}<div><h3>${esc(item.name)}</h3>${item.description ? `<p>${esc(item.description)}</p>` : ''}${item.technologies.length ? `<p>${esc(item.technologies.join(', '))}</p>` : ''}</div></article>`
+  }).join('')
+  const portrait = safeImage(p.profileImage)
+  const contact = [p.location, isEmail(p.email) ? p.email : '', p.phone].filter((value) => value.trim()).map(esc).join(' | ')
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(p.name)} - Resume</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=${FONTS[settings.font].google}&display=swap"><style>
+@page{margin:16mm}*{box-sizing:border-box}body{--p:${settings.primary};--a:${settings.accent};--bg:#fbf9f5;--fg:#1f1b17;--muted:#6b645a;--line:#e6e0d5;max-width:800px;margin:0 auto;padding:24px;background:var(--bg);color:var(--fg);font:11pt/1.5 ${FONTS[settings.font].stack};overflow-wrap:anywhere;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body[data-theme=dark]{--bg:#12100e;--fg:#f4efe8;--muted:#a39b8f;--line:#2e2a25}@media(prefers-color-scheme:dark){body[data-theme=system]{--bg:#12100e;--fg:#f4efe8;--muted:#a39b8f;--line:#2e2a25}}
+h1{font-size:26pt;line-height:1.1;margin:0;font-weight:800}header{border-bottom:1px solid var(--line);padding-bottom:14px;display:flex;align-items:center;gap:18px}header>div{min-width:0}header p{margin:4px 0;color:var(--muted)}header .title{color:var(--p);font-weight:700;font-size:13pt}.portrait{width:80px;height:100px;object-fit:cover;border-radius:8px;flex:none}.project{display:flex;gap:14px;align-items:flex-start}.project>div{min-width:0}.project-image{width:100px;height:64px;object-fit:cover;border-radius:4px;flex:none}section{margin-top:16px}h2{font-size:12pt;color:var(--p);border-bottom:1px solid var(--line);margin:0 0 8px;padding-bottom:4px}h3{font-size:11pt;margin:0}p{margin:4px 0;white-space:pre-wrap}article{margin:0 0 10px;break-inside:avoid}.detail{color:var(--muted);display:flex;justify-content:space-between;flex-wrap:wrap;gap:0 12px}.detail span{white-space:nowrap}ul{padding-left:20px;margin:4px 0}li::marker{color:var(--a)}
+.t-minimal h1{font-weight:500}.t-minimal .portrait{filter:grayscale(1);border-radius:4px}.t-creative h1,.t-creative h2{text-transform:uppercase}.t-creative h1{font-weight:800}.t-professional h2{border-left:4px solid var(--p);padding-left:8px}.t-developer{--bg:#f6f8fa;--fg:#1f2328;--muted:#59636e;--line:#d1d9e0}.t-developer[data-theme=dark]{--bg:#0d1117;--fg:#e6edf3;--muted:#8b949e;--line:#30363d}@media(prefers-color-scheme:dark){.t-developer[data-theme=system]{--bg:#0d1117;--fg:#e6edf3;--muted:#8b949e;--line:#30363d}}.t-developer h1,.t-developer h2{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}.t-developer h2::before{content:'// '}.t-editorial h1,.t-editorial h2,.t-classic h1,.t-classic h2,.t-classic h3{font-family:Georgia,serif}.t-editorial h1,.t-editorial h2{font-weight:400}.t-centered header{flex-direction:column;text-align:center}.t-centered .portrait{width:80px;height:80px;border-radius:50%}.t-centered h2{text-align:center}.t-classic header{border-bottom:4px double var(--line)}
+@media print{body{padding:0}}</style></head><body class="t-${settings.template.toLowerCase()}" data-theme="${settings.theme}"><header>${portrait ? `<img class="portrait" src="${esc(portrait)}" alt="Portrait of ${esc(p.name)}">` : ''}<div><h1>${esc(p.name)}</h1>${p.title ? `<p class="title">${esc(p.title)}</p>` : ''}${contact ? `<p>${contact}</p>` : ''}</div></header>${p.bio ? `<section><h2>Profile</h2><p>${esc(p.bio)}</p></section>` : ''}${section('experience', 'Experience', experience)}${section('education', 'Education', education)}${section('skills', 'Skills', `<p>${esc(data.skills.join(' | '))}</p>`)}${section('projects', 'Projects', projects)}${section('certifications', 'Certifications', `<ul>${data.certifications.filter((item) => item.name).map((item) => `<li>${esc([item.name, item.issuer, item.year].filter(Boolean).join(' - '))}</li>`).join('')}</ul>`)}${section('achievements', 'Achievements', `<ul>${data.achievements.map((item) => `<li>${esc(item)}</li>`).join('')}</ul>`)}</body></html>`
+}
+
 const CSS = (s: Settings) => `
 *{box-sizing:border-box;margin:0}html{scroll-behavior:smooth;scroll-padding-top:60px;-webkit-text-size-adjust:100%}
 :root{--p:${s.primary};--a:${s.accent};--on-p:${onColor(s.primary)};--font:${FONTS[s.font].stack};--r:18px;--bg:#fbf9f5;--fg:#1f1b17;--muted:#6b645a;--card:#fff;--line:#e6e0d5;--soft:#f3eee6}
@@ -54,13 +75,13 @@ nav.top .wrap{display:flex;align-items:center;justify-content:space-between;heig
 .icon-btn{border:1px solid var(--line);background:var(--card);color:var(--fg);width:38px;height:38px;border-radius:50%;cursor:pointer;font-size:16px;transition:transform .2s,border-color .2s}.icon-btn:hover{transform:rotate(18deg);border-color:var(--p)}
 .menu-btn{display:none}
 .hero{padding:clamp(56px,10vw,130px) 0 clamp(48px,8vw,96px);position:relative}
-.hero .wrap>*{min-width:0}.hero .wrap{display:grid;grid-template-columns:1.4fr 1fr;gap:clamp(28px,6vw,80px);align-items:center}
+.hero .wrap>*{min-width:0}.hero .wrap{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:clamp(28px,6vw,80px);align-items:center}
 .badge{display:inline-flex;align-items:center;gap:9px;padding:7px 14px;border:1px solid var(--line);border-radius:99px;font-size:.82rem;color:var(--muted);background:var(--card);margin-bottom:22px}
 .badge i{width:8px;height:8px;border-radius:50%;background:#2fb457;box-shadow:0 0 0 0 #2fb45788;animation:pulse 2s infinite}
 @keyframes pulse{70%{box-shadow:0 0 0 9px #2fb45700}100%{box-shadow:0 0 0 0 #2fb45700}}
 h1{overflow-wrap:anywhere;hyphens:auto;font-size:clamp(2.1rem,6.4vw,5rem);line-height:1.02;letter-spacing:-.035em;font-weight:800}
 h1 em{display:block;font-style:normal;color:var(--p)}
-.lede{margin-top:22px;max-width:56ch;color:var(--muted);font-size:1.08rem}
+.lede{margin-top:22px;max-width:56ch;color:var(--muted);font-size:1.08rem;overflow-wrap:anywhere}
 .meta{margin-top:16px;color:var(--muted);font-size:.92rem}
 .cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:30px}
 .btn{display:inline-flex;align-items:center;gap:8px;padding:13px 24px;border-radius:99px;font-weight:700;font-size:.95rem;text-decoration:none;border:1.5px solid var(--p);background:var(--p);color:var(--on-p);cursor:pointer;font-family:inherit;transition:transform .2s,box-shadow .2s}
@@ -124,6 +145,13 @@ footer{padding:36px 0;border-top:1px solid var(--line);color:var(--muted);font-s
 .t-developer .portrait::before{display:none}.t-developer .portrait img,.t-developer .portrait .mono{border:1px solid var(--line)}
 .t-developer .btn,.t-developer .badge,.t-developer .chips span,.t-developer .icon-btn{border-radius:6px}.t-developer .chips span{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.85rem}
 .t-developer .hero h1::after{content:"_";color:var(--p);animation:blink 1s steps(1) infinite}@keyframes blink{50%{opacity:0}}
+/* Editorial */
+.t-editorial{--r:3px}.t-editorial h1,.t-editorial h2{font-family:Georgia,serif;font-weight:400;letter-spacing:0}.t-editorial .hero .wrap{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr)}.t-editorial .portrait{grid-column:1;grid-row:1;width:min(100%,400px)}.t-editorial .hero .wrap>div:first-child{grid-column:2}.t-editorial .portrait::before{display:none}.t-editorial .btn,.t-editorial .badge,.t-editorial .chips span{border-radius:3px}.t-editorial .card{border-radius:0}
+/* Centered */
+.t-centered{--r:8px}.t-centered .hero .wrap{display:flex;flex-direction:column;text-align:center}.t-centered .portrait{order:-1;width:min(45%,200px);aspect-ratio:1}.t-centered .portrait img,.t-centered .portrait .mono{border-radius:50%}.t-centered .portrait::before{display:none}.t-centered .lede{margin-left:auto;margin-right:auto}.t-centered .cta{justify-content:center}.t-centered .label{justify-content:center}.t-centered h2{text-align:center}.t-centered .chips{justify-content:center}
+/* Classic */
+.t-classic{--r:2px}.t-classic h1,.t-classic h2,.t-classic h3{font-family:Georgia,serif;letter-spacing:0}.t-classic .hero .wrap{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}.t-classic .portrait::before{display:none}.t-classic .portrait{border:6px double var(--line);padding:6px}.t-classic .btn,.t-classic .badge,.t-classic .chips span{border-radius:2px}.t-classic .card{box-shadow:none}.t-classic section.block{padding:52px 0}
+@media(max-width:820px){.t-editorial .hero .wrap,.t-classic .hero .wrap{grid-template-columns:minmax(0,1fr)}.t-editorial .portrait,.t-editorial .hero .wrap>div:first-child{grid-column:auto;grid-row:auto}.t-centered .portrait{align-self:center;margin:0}}
 @media print{nav.top{position:static}.js-on .rv{opacity:1!important;transform:none!important}.card,.t-item{break-inside:avoid}body{-webkit-print-color-adjust:exact;print-color-adjust:exact}.menu-btn,.icon-btn{display:none}}
 `
 

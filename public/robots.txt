@@ -1,2 +1,4 @@
 User-agent: *
 Allow: /
+Content-Signal: search=yes, ai-train=no
+Sitemap: https://foliospark.developwithnikhil.com/sitemap.xml

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ChangeEvent } from 'react'
 import './App.css'
-import { buildSite, isEmail, safeUrl, slug, visibleSections } from './site'
+import { buildResume, buildSite, isEmail, safeUrl, slug, visibleSections } from './site'
 import { ChipInput, Field, Icon, ListEditor, Logo, Modal, PreviewFrame, imageToDataUrl, useHistory } from './ui'
 import { DEFAULT_SETTINGS, EMPTY_PORTFOLIO, FONTS, SECTION_LABELS, TEMPLATES, uid } from './types'
 import type { Certification, Education, Experience, FontKey, Portfolio, Project, SectionKey, Settings, TemplateName, ThemePref } from './types'
@@ -21,6 +21,8 @@ const TEMPLATE_INFO: Record<TemplateName, string> = {
   Minimal: 'Quiet, typographic, monochrome portrait.', Modern: 'Balanced cards and soft gradients.',
   Creative: 'Bold uppercase type with playful motion.', Professional: 'Structured layout for recruiters.',
   Developer: 'Monospace, terminal-inspired, dark by default.',
+  Editorial: 'Serif headlines and a portrait-first layout.', Centered: 'Centered introduction and circular portrait.',
+  Classic: 'Traditional typography with a framed portrait.',
 }
 const PALETTES = [['#6d4aff', '#14c8e8'], ['#2563eb', '#22d3ee'], ['#e11d74', '#ffb347'], ['#059669', '#a3e635'], ['#0f172a', '#38bdf8'], ['#e05b43', '#f2b84b']]
 
@@ -117,6 +119,24 @@ export default function App() {
 
   useEffect(() => { document.documentElement.dataset.ui = uiTheme; localStorage.setItem(UI_THEME_KEY, uiTheme) }, [uiTheme])
   useEffect(() => {
+    const context = (document as Document & { modelContext?: { registerTool: (tool: object, options: { signal: AbortSignal }) => Promise<void> } }).modelContext
+    if (!context?.registerTool) return
+    const controller = new AbortController()
+    try { void Promise.resolve(context.registerTool({
+      name: 'select_portfolio_template',
+      description: 'Select a portfolio template and open its design settings.',
+      inputSchema: { type: 'object', properties: { template: { type: 'string', enum: TEMPLATES } }, required: ['template'] },
+      execute: async ({ template }: { template: string }) => {
+        if (!TEMPLATES.includes(template as TemplateName)) return 'Unknown template.'
+        setSettings((current) => ({ ...current, template: template as TemplateName }))
+        setStep('design')
+        document.getElementById('builder')?.scrollIntoView()
+        return `Selected ${template}.`
+      },
+    }, { signal: controller.signal })).catch(() => {}) } catch { return }
+    return () => controller.abort()
+  }, [])
+  useEffect(() => {
     const onScroll = () => { const h = document.documentElement; setProgress(h.scrollTop / Math.max(1, h.scrollHeight - h.clientHeight)); setScrolled(h.scrollTop > 8) }
     onScroll(); window.addEventListener('scroll', onScroll, { passive: true })
     return () => window.removeEventListener('scroll', onScroll)
@@ -130,7 +150,7 @@ export default function App() {
   useEffect(() => { const t = setTimeout(() => setSrcDoc(buildSite(data, settings)), 250); return () => clearTimeout(t) }, [data, settings])
   useEffect(() => { if (toast) { const t = setTimeout(() => setToast(null), 3200); return () => clearTimeout(t) } }, [toast])
   useEffect(() => {
-    document.title = data.personal.name ? `${data.personal.name} | FolioSpark builder` : 'FolioSpark | Portfolio builder'
+    document.title = data.personal.name ? `${data.personal.name} | FolioSpark portfolio and resume builder` : 'FolioSpark | Portfolio and resume builder'
   }, [data.personal.name])
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -161,12 +181,17 @@ export default function App() {
     download(buildSite(data, settings), `${slug(data.personal.name)}.html`, 'text/html'); notify('Portfolio downloaded: upload it to any static host')
   }
   const copyHtml = async () => { try { await navigator.clipboard.writeText(buildSite(data, settings)); notify('HTML copied to clipboard') } catch { notify('Clipboard unavailable in this browser', true) } }
-  const exportPdf = () => {
+  const printDocument = (html: string) => {
     const f = document.createElement('iframe')
     f.setAttribute('sandbox', 'allow-same-origin allow-modals'); f.style.cssText = 'position:fixed;width:0;height:0;border:0;left:-9999px'
-    f.srcdoc = buildSite(data, settings)
+    f.srcdoc = html
     f.onload = () => { f.contentWindow?.focus(); f.contentWindow?.print(); setTimeout(() => f.remove(), 60000) }
     document.body.appendChild(f); notify('Choose “Save as PDF” in the print dialog')
+  }
+  const exportPdf = () => printDocument(buildSite(data, settings))
+  const exportResume = () => {
+    if (!data.personal.name.trim()) { notify('Add your name before exporting', true); setStep('profile'); return }
+    printDocument(buildResume(data, settings))
   }
   const exportJson = () => { download(JSON.stringify({ data, settings }, null, 2), `${slug(data.personal.name)}-backup.json`, 'application/json'); notify('Backup saved') }
   const importJson = async (e: ChangeEvent<HTMLInputElement>) => {
@@ -202,9 +227,9 @@ export default function App() {
     <main>
     <section className="hero" id="top">
       <div className="hero-copy">
-        <p className="eyebrow">A free portfolio builder</p>
-        <h1>Your work deserves a <span className="mark">better home<svg viewBox="0 0 300 14" preserveAspectRatio="none" aria-hidden><path d="M3 9c40-7 80-8 120-4s90 5 174-2" /></svg></span> than a PDF.</h1>
-        <p className="lede">Type in who you are and what you have built, choose a look, and get one clean web page you can put online today. No account, no monthly fee, and nothing leaves your computer.</p>
+        <p className="eyebrow">A free portfolio and resume builder</p>
+        <h1>FolioSpark <span className="mark">portfolio &amp; CV builder<svg viewBox="0 0 300 14" preserveAspectRatio="none" aria-hidden><path d="M3 9c40-7 80-8 120-4s90 5 174-2" /></svg></span></h1>
+        <p className="lede">Add your details, choose a look, and create a portfolio website and a matching resume or CV. No account, no monthly fee, and nothing leaves your computer.</p>
         <div className="hero-cta"><a className="btn primary" href="#builder">Start building</a><a className="btn ghost" href="#templates">Browse the templates</a></div>
       </div>
       <div className="hero-visual" aria-hidden>
@@ -216,7 +241,7 @@ export default function App() {
     <section className="how" id="how">
       <div className="section-head"><p className="eyebrow">How it works</p><h2>Three steps, about the time it takes to drink a coffee</h2></div>
       <ol className="how-grid">
-        {[['Tell us about you', 'Your name, a short intro, skills, projects and where you have worked. Skip anything that does not apply.'], ['Pick a look', 'Five templates, your own colors and fonts, and a switch for every section.'], ['Put it online', 'Download a single file and drop it on GitHub Pages, Netlify or any hosting you already have.']].map(([t, d], i) =>
+        {[['Tell us about you', 'Your name, a short intro, skills, projects and where you have worked. Skip anything that does not apply.'], ['Pick a look', 'Choose a template, your own colors and fonts, and a switch for every section.'], ['Share your work', 'Download your portfolio website and save a matching resume or CV as a PDF.']].map(([t, d], i) =>
           <li key={t}><span>{i + 1}</span><h3>{t}</h3><p>{d}</p></li>)}
       </ol>
     </section>
@@ -227,7 +252,7 @@ export default function App() {
         {[['layout', 'Looks right on a phone', 'Recruiters open links on their phones. Every template is tested down to narrow screens, and you can check it live while you edit.'],
           ['search', 'Found by search engines', 'Title, description, share cards and structured data are written for you from your profile.'],
           ['lock', 'Your data stays with you', 'Photos and text are stored in your own browser. There is no server and nothing to log in to.'],
-          ['file', 'One file, anywhere', 'Download a plain HTML page, print a PDF, or save a JSON backup to continue on another computer.'],
+          ['file', 'Website and resume', 'Download your portfolio as HTML, save your resume or CV as a PDF, and keep a JSON backup.'],
           ['check', 'Tells you what is missing', 'A short checklist points out the gaps, such as no email or no project, before you publish.'],
           ['moon', 'Light and dark', 'Your visitors can switch themes, or the page can follow their device setting.']].map(([i, t, d]) =>
           <article key={t}><span><Icon name={i} /></span><h3>{t}</h3><p>{d}</p></article>)}
@@ -235,7 +260,7 @@ export default function App() {
     </section>
 
     <section className="gallery" id="templates">
-      <div className="section-head"><p className="eyebrow">Templates</p><h2>Five starting points. Pick the one that sounds like you.</h2></div>
+      <div className="section-head"><p className="eyebrow">Templates</p><h2>Pick a starting point that sounds like you.</h2></div>
       <div className="gallery-grid">
         {TEMPLATES.map((t) => <button key={t} className={`thumb thumb-${t.toLowerCase()} ${settings.template === t ? 'on' : ''}`} onClick={() => { patchSettings({ template: t }); document.getElementById('builder')?.scrollIntoView({ behavior: 'smooth' }); setStep('design'); notify(`${t} template selected`) }}>
           <span className="thumb-art" aria-hidden><i /><i /><i /><i /></span><b>{t}</b><small>{TEMPLATE_INFO[t]}</small>
@@ -341,6 +366,7 @@ export default function App() {
               <div className="actions">
                 <button className="btn primary" onClick={exportHtml}>Download website (.html)</button>
                 <button className="btn ghost" onClick={exportPdf}>Save as PDF</button>
+                <button className="btn ghost" onClick={exportResume}>Resume / CV PDF</button>
                 <button className="btn ghost" onClick={copyHtml}>Copy HTML</button>
                 <button className="btn ghost" onClick={openPreviewTab}>Open full preview</button>
               </div>
@@ -382,9 +408,10 @@ export default function App() {
     </main>
 
     <footer className="site-footer">
-      <a className="brand" href="#top"><Logo size={30} />FolioSpark</a>
-      <span>© {new Date().getFullYear()} Nikhil Patil - All Rights Reserved.</span>
-      <span>Designed and Developed by Nikhil Patil. Contact: <a href="https://developwithnikhil.com" target="_blank" rel="noreferrer">developwithnikhil.com</a></span>
+      <div className="footer-brand"><a className="brand" href="#top"><Logo size={30} />FolioSpark</a><p>Create a portfolio website and matching resume or CV, with your details saved in your browser.</p></div>
+      <nav aria-label="Quick links"><strong>Quick links</strong><a href="https://developwithnikhil.com/">Develop With Nikhil</a><a href="/about.html">About us</a><a href="/contact.html">Contact</a></nav>
+      <nav aria-label="Policies"><strong>Policies</strong><a href="/terms.html">Terms and conditions</a><a href="/privacy.html">Privacy policy</a><a href="/cookies.html">Cookie policy</a></nav>
+      <p className="footer-credit">© {new Date().getFullYear()} Nikhil Patil - All Rights Reserved. Designed and Developed by Nikhil Patil. Contact: <a href="https://developwithnikhil.com/">developwithnikhil.com</a></p>
     </footer>
 
     {confirmReset && <Modal title="Start a new portfolio?" onClose={() => setConfirmReset(false)}>

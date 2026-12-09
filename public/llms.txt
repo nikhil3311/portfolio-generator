@@ -1,9 +1,15 @@
 # FolioSpark
 
-> FolioSpark is a free, browser-based portfolio builder. Users enter their details, choose a template and download a single responsive HTML page. All data stays in the user's browser.
+> FolioSpark is a free, browser-based portfolio and resume builder. Users enter their details, choose a template, download a responsive HTML portfolio, and save a matching resume or CV as a PDF. All data stays in the user's browser.
 
-## Key facts
+## Pages
 
-- No account or server: content is stored in the browser's local storage.
-- Five templates: Minimal, Modern, Creative, Professional and Developer.
-- Exports: standalone HTML file, PDF via print, JSON backup.
+- [FolioSpark](https://foliospark.developwithnikhil.com/): Build a portfolio website and resume or CV.
+- [About FolioSpark](https://foliospark.developwithnikhil.com/about.html): About the builder and its developer.
+- [Contact FolioSpark](https://foliospark.developwithnikhil.com/contact.html): Questions and feedback.
+- [Markdown overview](https://foliospark.developwithnikhil.com/home.md): Features and export options.
+- [Terms and conditions](https://foliospark.developwithnikhil.com/terms.html): Terms of use.
+- [Privacy policy](https://foliospark.developwithnikhil.com/privacy.html): Information about data and storage.
+- [Cookie policy](https://foliospark.developwithnikhil.com/cookies.html): Cookies and browser storage.
+- [Developer website](https://developwithnikhil.com/): About and contact.
+- [Source and license](https://github.com/nikhil3311/portfolio-generator): Project source code and MIT license.
