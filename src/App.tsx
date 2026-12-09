@@ -409,8 +409,8 @@ export default function App() {
 
     <footer className="site-footer">
       <div className="footer-brand"><a className="brand" href="#top"><Logo size={30} />FolioSpark</a><p>Create a portfolio website and matching resume or CV, with your details saved in your browser.</p></div>
-      <nav aria-label="Quick links"><strong>Quick links</strong><a href="https://developwithnikhil.com/">Develop With Nikhil</a><a href="/about.html">About us</a><a href="/contact.html">Contact</a></nav>
-      <nav aria-label="Policies"><strong>Policies</strong><a href="/terms.html">Terms and conditions</a><a href="/privacy.html">Privacy policy</a><a href="/cookies.html">Cookie policy</a></nav>
+      <nav aria-label="FolioSpark links"><strong>FolioSpark</strong><a href="/about.html">About us</a><a href="/contact.html">Contact</a><a href="/terms.html">Terms and conditions</a><a href="/privacy.html">Privacy policy</a><a href="/cookies.html">Cookie policy</a></nav>
+      <nav aria-label="External links"><strong>External</strong><a href="https://developwithnikhil.com/">Develop With Nikhil</a></nav>
       <p className="footer-credit">© {new Date().getFullYear()} Nikhil Patil - All Rights Reserved. Designed and Developed by Nikhil Patil. Contact: <a href="https://developwithnikhil.com/">developwithnikhil.com</a></p>
     </footer>
 
