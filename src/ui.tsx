@@ -140,6 +140,7 @@ export function PreviewFrame({ srcDoc, device, url }: { srcDoc: string; device: 
   const box = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ w: 600, h: 600 })
   const [loading, setLoading] = useState(true)
+  const [shouldLoad, setShouldLoad] = useState(false)
   useEffect(() => {
     const el = box.current
     if (!el) return
@@ -147,16 +148,28 @@ export function PreviewFrame({ srcDoc, device, url }: { srcDoc: string; device: 
     ro.observe(el); setSize({ w: el.clientWidth, h: el.clientHeight })
     return () => ro.disconnect()
   }, [])
+  useEffect(() => {
+    const el = box.current
+    if (!el) return
+    if (!('IntersectionObserver' in window)) { setShouldLoad(true); return }
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) { setShouldLoad(true); observer.disconnect() }
+    }, { rootMargin: '200px' })
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
   const width = device === 'mobile' ? Math.max(280, Math.min(DEVICE_WIDTH.mobile, size.w - 24)) : DEVICE_WIDTH[device]
   const scale = Math.max(0.1, Math.min(1, (size.w - 24) / width))
   return <div className={`browser ${device}`}>
     <div className="browser-bar"><i /><i /><i /><span className="url">{url}</span></div>
     <div className="frame-wrap" ref={box}>
-      {loading && <div className="frame-loading"><span /></div>}
-      <div className="frame-sizer" style={{ width: width * scale, height: size.h - 24 }}>
-        <iframe title="Portfolio preview" sandbox="allow-scripts allow-popups" srcDoc={srcDoc} onLoad={() => setLoading(false)}
-          style={{ width, height: (size.h - 24) / scale, transform: `scale(${scale})` }} />
-      </div>
+      {shouldLoad && <>
+        {loading && <div className="frame-loading"><span /></div>}
+        <div className="frame-sizer" style={{ width: width * scale, height: size.h - 24 }}>
+          <iframe title="Portfolio preview" sandbox="allow-scripts allow-popups" srcDoc={srcDoc} onLoad={() => setLoading(false)}
+            style={{ width, height: (size.h - 24) / scale, transform: `scale(${scale})` }} />
+        </div>
+      </>}
     </div>
   </div>
 }

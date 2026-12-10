@@ -90,18 +90,12 @@ main {
 	letter-spacing: -0.02em;
 }
 
-.logo-mark {
-	width: 30px;
-	height: 30px;
-	border-radius: 9px;
-	display: grid;
-	place-items: center;
-	background: linear-gradient(135deg, var(--accent), var(--accent-2));
-	color: #fff;
-	font-weight: 800;
-	font-size: 1rem;
-	line-height: 1;
-	box-shadow: 0 10px 20px -10px color-mix(in srgb, var(--accent) 55%, #000);
+.brand-mark {
+	width: 34px;
+	height: 34px;
+	flex: none;
+	border-radius: 10px;
+	box-shadow: 0 8px 20px -8px var(--accent);
 }
 
 .back {
@@ -204,9 +198,9 @@ code {
 		font-size: 1.03rem;
 	}
 
-	.logo-mark {
-		width: 28px;
-		height: 28px;
+	.brand-mark {
+		width: 30px;
+		height: 30px;
 	}
 
 	.legal-footer > div {

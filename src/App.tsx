@@ -119,10 +119,15 @@ export default function App() {
 
   useEffect(() => { document.documentElement.dataset.ui = uiTheme; localStorage.setItem(UI_THEME_KEY, uiTheme) }, [uiTheme])
   useEffect(() => {
-    const context = (document as Document & { modelContext?: { registerTool: (tool: object, options: { signal: AbortSignal }) => Promise<void> } }).modelContext
+    type ModelContext = {
+      registerTool: (tool: object, options?: { signal: AbortSignal }) => Promise<void>
+      waitForToolsUntil?: (toolsReady: Promise<unknown>) => void
+    }
+    const context = (document as Document & { modelContext?: ModelContext }).modelContext
     if (!context?.registerTool) return
     const controller = new AbortController()
-    try { void Promise.resolve(context.registerTool({
+    try {
+      const registration = Promise.resolve(context.registerTool({
       name: 'select_portfolio_template',
       description: 'Select a portfolio template and open its design settings.',
       inputSchema: { type: 'object', properties: { template: { type: 'string', enum: TEMPLATES } }, required: ['template'] },
@@ -133,7 +138,12 @@ export default function App() {
         document.getElementById('builder')?.scrollIntoView()
         return `Selected ${template}.`
       },
-    }, { signal: controller.signal })).catch(() => {}) } catch { return }
+      }, { signal: controller.signal }))
+      context.waitForToolsUntil?.(registration)
+      void registration.catch((error: unknown) => console.error('WebMCP tool registration failed', error))
+    } catch (error) {
+      console.error('WebMCP tool registration failed', error)
+    }
     return () => controller.abort()
   }, [])
   useEffect(() => {
@@ -409,7 +419,7 @@ export default function App() {
 
     <footer className="site-footer">
       <div className="footer-brand"><a className="brand" href="#top"><Logo size={30} />FolioSpark</a><p>Create a portfolio website and matching resume or CV, with your details saved in your browser.</p></div>
-      <nav aria-label="FolioSpark links"><strong>FolioSpark</strong><a href="/about.html">About us</a><a href="/contact.html">Contact</a><a href="/terms.html">Terms and conditions</a><a href="/privacy.html">Privacy policy</a><a href="/cookies.html">Cookie policy</a></nav>
+      <nav aria-label="FolioSpark links"><strong>FolioSpark</strong><a href="/about.html">About us</a><a href="/contact.html">Contact</a><a href="mailto:nikhil3311n@gmail.com">Email support</a><a href="/terms.html">Terms and conditions</a><a href="/privacy.html">Privacy policy</a><a href="/cookies.html">Cookie policy</a></nav>
       <nav aria-label="External links"><strong>External</strong><a href="https://developwithnikhil.com/">Develop With Nikhil</a></nav>
       <p className="footer-credit">© {new Date().getFullYear()} Nikhil Patil - All Rights Reserved. Designed and Developed by Nikhil Patil. Contact: <a href="https://developwithnikhil.com/">developwithnikhil.com</a></p>
     </footer>

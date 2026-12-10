@@ -1,0 +1,16 @@
+{
+  "specVersion": "1.0",
+  "entries": [
+    {
+      "identifier": "urn:air:foliospark.developwithnikhil.com:portfolio-builder",
+      "displayName": "FolioSpark Portfolio and Resume Builder",
+      "type": "text/html",
+      "url": "https://foliospark.developwithnikhil.com/",
+      "description": "A free browser-based tool for creating a portfolio website and matching resume or CV.",
+      "representativeQueries": [
+        "Create a portfolio website and resume",
+        "Build a personal portfolio without an account"
+      ]
+    }
+  ]
+}

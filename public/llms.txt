@@ -5,11 +5,12 @@
 ## Pages
 
 - [FolioSpark](https://foliospark.developwithnikhil.com/): Build a portfolio website and resume or CV.
-- [About FolioSpark](https://foliospark.developwithnikhil.com/about.html): About the builder and its developer.
-- [Contact FolioSpark](https://foliospark.developwithnikhil.com/contact.html): Questions and feedback.
-- [Markdown overview](https://foliospark.developwithnikhil.com/home.md): Features and export options.
+- [About FolioSpark](https://foliospark.developwithnikhil.com/about.html): How the builder works and who created it.
+- [Contact FolioSpark](https://foliospark.developwithnikhil.com/contact.html): Support and feedback by email.
+- [Markdown overview](https://foliospark.developwithnikhil.com/home.md): Features, privacy and export options in Markdown.
 - [Terms and conditions](https://foliospark.developwithnikhil.com/terms.html): Terms of use.
 - [Privacy policy](https://foliospark.developwithnikhil.com/privacy.html): Information about data and storage.
 - [Cookie policy](https://foliospark.developwithnikhil.com/cookies.html): Cookies and browser storage.
+- [Sitemap](https://foliospark.developwithnikhil.com/sitemap.xml): All public site pages and machine-readable overviews.
 - [Developer website](https://developwithnikhil.com/): About and contact.
 - [Source and license](https://github.com/nikhil3311/portfolio-generator): Project source code and MIT license.
