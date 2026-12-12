@@ -8,17 +8,10 @@ Customize the design, switch between templates, upload images, preview your port
 
 ---
 
-## 🌐 Live Demo
+## 🌐 Live Website
 
 🚀 **[Open FolioSpark](https://foliospark.developwithnikhil.com/)**
 
----
-
-## 📸 Preview
-
-![FolioSpark desktop homepage preview](preview/foliospark-home.png)
-
-![FolioSpark responsive tablet homepage preview](preview/foliospark-tablet.png)
 
 ---
 
@@ -87,9 +80,6 @@ portfolio-generator/
 │   ├── site.ts
 │   ├── types.ts
 │   └── ui.tsx
-├── preview/
-│   ├── foliospark-home.png
-│   └── foliospark-tablet.png
 ├── index.html
 ├── package.json
 ├── tsconfig.json
@@ -326,7 +316,7 @@ You may use this code for personal, educational, and other non-commercial purpos
 
 **FolioSpark was designed and developed by Nikhil Patil.**
 
-* 🌐 Portfolio: [developwithnikhil.com](https://developwithnikhil.com)
+* 🌐 Website: [developwithnikhil.com](https://developwithnikhil.com)
 * 💻 GitHub: [@nikhil3311](https://github.com/nikhil3311)
 * ✉️ Email: [nikhil3311n@gmail.com](mailto:nikhil3311n@gmail.com)
 
