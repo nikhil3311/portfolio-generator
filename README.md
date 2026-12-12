@@ -2,7 +2,7 @@
 
 > **Create a professional portfolio website and resume or CV without writing code.**
 
-FolioSpark is a browser-based portfolio and resume builder built with **React, TypeScript, and Vite**. Enter your personal information, skills, experience, education, projects, and social links once to create a portfolio website and a matching resume or CV.
+FolioSpark is a browser-based portfolio and resume builder built with **React, TypeScript, and Vite**. Enter your profile, skills, experience, education, projects, certifications, achievements, and social links once to create a portfolio website and a matching resume or CV.
 
 Customize the design, switch between templates, upload images, preview your portfolio, and export a standalone website or print your resume as a PDF.
 
@@ -10,93 +10,33 @@ Customize the design, switch between templates, upload images, preview your port
 
 ## 🌐 Live Demo
 
-🚀 **[View Live Demo](#)**
-
-> portfolio-generator.developwithnikhil.com
+🚀 **[Open FolioSpark](https://foliospark.developwithnikhil.com/)**
 
 ---
 
 ## 📸 Preview
 
-**### Desktop View**
+![FolioSpark desktop homepage preview](preview/foliospark-home.png)
 
-![WeatherCheck Desktop Preview](preview/preview01.jpg)
-
-![WeatherCheck Desktop Preview](preview/preview02.jpg)
-
-![WeatherCheck Desktop Preview](preview/preview03.jpg)
-
-**### Mobile/Responsive View**
-
-![WeatherCheck Mobile/Responsive Preview](preview/preview04.jpg)
-
-![WeatherCheck Mobile/Responsive Preview](preview/preview05.jpg)
-
-![WeatherCheck Mobile/Responsive Preview](preview/preview06.jpg)
-
-![WeatherCheck Mobile/Responsive Preview](preview/preview07.jpg)
+![FolioSpark responsive tablet homepage preview](preview/foliospark-tablet.png)
 
 ---
 
 ## ✨ Features
 
-* 📝 **Portfolio and Resume Builder**
+* **Portfolio and resume builder:** Enter profile information, skills, projects, experience, education, certifications, achievements, contact details, and social links.
+* **Live preview:** Review desktop, tablet, and mobile layouts while editing.
+* **Eight templates:** Minimal, Modern, Creative, Professional, Developer, Editorial, Centered, and Classic.
+* **Design controls:** Customize colors, typography, theme, and visible portfolio sections.
+* **Image uploads:** Add profile and project images in supported formats.
+* **Local autosave:** Keep content and settings in browser storage without an account or app backend.
+* **Export and backup:** Download a standalone HTML portfolio, print the portfolio or a separate resume as PDF, and import or export JSON backups.
+* **Editing history:** Undo and redo changes.
+* **Responsive builder:** Use the editor and preview on desktop and mobile devices.
 
-  * Add your profile, professional title, bio, location, and email
-  * Add skills, experience, education, and projects
-  * Add social media and resume links
-  * Add achievements and other professional information
+## Hosting and browser integrations
 
-* 👀 **Live Portfolio Preview**
-
-  * See your portfolio update as you edit your information
-  * Preview your portfolio directly inside the builder
-
-* 🎨 **Multiple Templates**
-
-  * Minimal
-  * Modern
-  * Creative
-  * Professional
-  * Developer
-  * Editorial
-  * Centered
-  * Classic
-
-* 🖌️ **Customization**
-
-  * Choose primary and accent colors
-  * Switch between different typography styles
-  * Choose light, dark, or system theme
-  * Customize the overall visual appearance of your portfolio
-
-* 🖼️ **Image Uploads**
-
-  * Upload a profile image
-  * Add images to individual projects
-  * Supports JPG, PNG, and WebP images
-
-* 💾 **Local Data Storage**
-
-  * Portfolio data is automatically saved in your browser
-  * No account or backend database required
-  * Your portfolio information stays locally in your browser
-
-* 📤 **Export Options**
-
-  * Download your portfolio as a standalone HTML file
-  * Save your portfolio as a PDF using the browser print dialog
-  * Print a separate resume / CV as a PDF using the selected template, font, colors, and theme
-  * Download your portfolio data as JSON
-
-* 📱 **Responsive Design**
-
-  * Designed for desktop and mobile experiences
-  * Responsive portfolio preview and builder interface
-
-## Agent discovery and hosting
-
-The homepage includes readable HTML, canonical metadata and structured data, and publishes a sitemap, `robots.txt`, `llms.txt` and a Markdown overview. The builder requires JavaScript. Supported browsers can expose a WebMCP tool for selecting a template; WebMCP is experimental and may require a browser flag or origin trial.
+The homepage includes readable HTML, canonical metadata and structured data, and publishes a sitemap, `robots.txt`, `llms.txt` and a Markdown overview. The interactive builder requires JavaScript. Compatible browsers may expose a WebMCP tool for selecting a template; WebMCP is experimental and may require a browser flag or origin trial.
 
 The included `public/.htaccess` configures Markdown content negotiation and `Link` headers for Apache-compatible hosts with rewrite, headers and MIME modules enabled. Deploy the hidden file along with the built files and verify the response headers on the actual host. Other hosting platforms require equivalent server configuration. No MCP server card is published because this static application does not provide an MCP server.
 
@@ -117,8 +57,6 @@ For resume PDFs, select **Resume / CV PDF** and choose **Save as PDF** in the br
 ### Development Tools
 
 * **Oxlint**
-* **TypeScript**
-* **Vite**
 
 ---
 
@@ -128,22 +66,37 @@ For resume PDFs, select **Resume / CV PDF** and choose **Save as PDF** in the br
 portfolio-generator/
 │
 ├── public/
-│
+│   ├── .htaccess
+│   ├── .well-known/
+│   ├── about.html
+│   ├── contact.html
+│   ├── cookies.html
+│   ├── favicon.svg
+│   ├── home.md
+│   ├── legal.css
+│   ├── privacy.html
+│   ├── terms.html
+│   ├── llms.txt
+│   ├── robots.txt
+│   └── sitemap.xml
 ├── src/
 │   ├── App.tsx
 │   ├── App.css
-│   ├── enhancements.css
 │   ├── index.css
-│   └── main.tsx
-│
-├── .gitignore
+│   ├── main.tsx
+│   ├── site.ts
+│   ├── types.ts
+│   └── ui.tsx
+├── preview/
+│   ├── foliospark-home.png
+│   └── foliospark-tablet.png
 ├── index.html
 ├── package.json
-├── package-lock.json
 ├── tsconfig.json
 ├── tsconfig.app.json
 ├── tsconfig.node.json
 ├── vite.config.ts
+├── LICENSE
 └── README.md
 ```
 
@@ -260,6 +213,7 @@ Enter your:
 * Work experience
 * Education
 * Projects
+* Certifications
 * Resume
 * Social links
 * Achievements
@@ -289,13 +243,9 @@ Take your portfolio with you by exporting:
 
 ## 💾 Data & Privacy
 
-FolioSpark stores your portfolio information using **browser local storage**.
+FolioSpark stores portfolio content and design settings in **your browser's local storage**. The app does not require an account or send this content to a FolioSpark backend. Your browser may still contact Google Fonts to load typefaces, and exported portfolios can contain links and images you add.
 
-Your portfolio data is saved locally under the browser's storage rather than being sent to a backend database.
-
-This means you can build and edit your portfolio without creating an account.
-
-> **Note:** Clearing your browser's local storage can remove your saved portfolio data. Export your JSON data if you want a backup.
+Your saved work is tied to that browser and device. Clearing site data removes it, so export a JSON backup before changing devices or clearing browser storage.
 
 ---
 
@@ -310,6 +260,9 @@ FolioSpark currently includes:
 | **Creative**     | Expressive visual presentation     |
 | **Professional** | Traditional professional portfolio |
 | **Developer**    | Developer-focused presentation     |
+| **Editorial**    | Serif headlines and a portrait-first layout |
+| **Centered**     | Centered introduction and portrait |
+| **Classic**      | Traditional typography and framed portrait |
 
 ---
 
@@ -325,17 +278,17 @@ your-name.html
 
 ### PDF
 
-Use the browser's print functionality to save your portfolio as a PDF.
+Choose **Save as PDF** to print the portfolio, or **Resume / CV PDF** to print a separate resume layout. In the print dialog, select **Save as PDF**. Disable browser headers and footers for a cleaner document; enable background graphics if you use a dark theme.
 
 ### JSON
 
-Download your portfolio information as structured JSON:
+Export your portfolio information and design settings as structured JSON, or import a backup to restore them:
 
 ```text
 portfolio-data.json
 ```
 
-This can also be useful as a backup of your portfolio content.
+Keep a backup before clearing browser storage or moving to another device.
 
 ---
 
@@ -355,71 +308,27 @@ You can use images for:
 
 ---
 
-## 🔮 Future Improvements
+## 💬 Feedback
 
-Some ideas for future versions include:
-
-* [ ] More portfolio templates
-* [ ] Drag-and-drop section ordering
-* [ ] Custom portfolio sections
-* [ ] More typography options
-* [ ] Portfolio sharing
-* [ ] Cloud-based portfolio storage
-* [ ] Custom domains
-* [ ] Additional export formats
-* [ ] Improved accessibility
-* [ ] More advanced project layouts
-
----
-
-## 🤝 Contributing
-
-Contributions are welcome!
-
-If you have an idea for a new feature or improvement:
-
-1. Fork the repository
-2. Create a new branch
-
-```bash
-git checkout -b feature/your-feature
-```
-
-3. Make your changes
-4. Commit your changes
-
-```bash
-git commit -m "Add your feature"
-```
-
-5. Push your branch
-
-```bash
-git push origin feature/your-feature
-```
-
-6. Open a Pull Request
+For questions, bug reports, or suggestions, contact the developer using the details below.
 
 ---
 
 ## 📄 License
 
-Copyright © 2026 **Nikhil Patil**
+Copyright © 2026 Nikhil Patil. All rights reserved.
 
-FolioSpark is licensed under the **MIT License**.
-
-You are free to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the software, subject to the terms of the MIT License.
-
-See the [`LICENSE`](https://github.com/nikhil3311/weather-dashboard/blob/main/LICENSE) file for the complete license text.
+You may use this code for personal, educational, and other non-commercial purposes only, subject to the terms in [LICENSE](LICENSE). Commercial use and redistribution require prior written permission from the copyright holder.
 
 ---
 
 ## 👨‍💻 Developer
 
-**FolioSpark is designed and Developed by Nikhil Patil.**
+**FolioSpark was designed and developed by Nikhil Patil.**
 
 * 🌐 Portfolio: [developwithnikhil.com](https://developwithnikhil.com)
 * 💻 GitHub: [@nikhil3311](https://github.com/nikhil3311)
+* ✉️ Email: [nikhil3311n@gmail.com](mailto:nikhil3311n@gmail.com)
 
 ---
 
